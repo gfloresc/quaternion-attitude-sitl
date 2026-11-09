@@ -102,11 +102,11 @@ def analyze(ctrl, sched, scenario="s1"):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--controllers", nargs="+", default=["lipschitz", "native", "pd", "ftsmc"])
-    ap.add_argument("--scenario", default="s1", choices=["s1", "s4"])
+    ap.add_argument("--scenario", default="s1", choices=["s1", "s4", "s1_wind"])
     ap.add_argument("--schedule", default=None)
     a = ap.parse_args()
     if a.schedule is None:
-        a.schedule = str(ROOT / ("scenarios/disturbance.yaml" if a.scenario == "s1" else "scenarios/payload.yaml"))
+        a.schedule = str(ROOT / {"s1": "scenarios/disturbance.yaml", "s4": "scenarios/payload.yaml", "s1_wind": "scenarios/wind.yaml"}[a.scenario])
     OUT.mkdir(parents=True, exist_ok=True)
     sched = yaml.safe_load(open(a.schedule))
     rows = {}
@@ -121,7 +121,11 @@ def main():
     metrics = ["qv_peak", "qv_L1", "qv_L2sq", "ITAE", "recovery_mean", "recovery_max", "w_max", "w_L2sq", "qv_final",
                "tau_max", "tau_L1", "tau_L2sq", "TV_tau", "taudot_max", "pos_rmse", "pos_max", "sat_frac"]
     rate = np.mean([r["rate_hz"] for r in rows.values()]) if rows else 0
-    if a.scenario == "s1":
+    if a.scenario == "s1_wind":
+        metrics = ["qv_peak", "qv_L1", "qv_L2sq", "w_max", "w_L2sq", "tau_max", "tau_L1", "tau_L2sq", "TV_tau", "taudot_max", "pos_rmse", "pos_max", "sat_frac"]
+        tex = latex_table(rows, metrics, "Wind run: hover in the Gazebo WindEffects world (mean 5.4 m/s with gusts), 20 s window, x500 SITL (non-deterministic, one run per controller).",
+                          "tab:s1_wind", f"Log/control rate {rate:.0f} Hz.")
+    elif a.scenario == "s1":
         tex = latex_table(rows, metrics, "S1: hover under the torque-disturbance schedule (20 s window), x500 SITL.",
                           "tab:s1", f"Log/control rate {rate:.0f} Hz. Recovery: time after each pulse group until $\\|q_e\\|$ is back within 0.01 of its pre-pulse value. "
                           "Saturation: fraction of samples with the component-wise torque limit active.")

@@ -29,6 +29,7 @@ matrix:
 analysis:
 	python3 analysis/analyze_s1.py
 	python3 analysis/analyze_s1.py --scenario s4
+	-python3 analysis/analyze_s1.py --scenario s1_wind
 	python3 analysis/analyze_s2.py
 	python3 analysis/analyze_s3.py
 	python3 analysis/figures_s1.py

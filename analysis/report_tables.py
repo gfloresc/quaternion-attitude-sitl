@@ -52,6 +52,10 @@ def main():
         for per in sorted(s3, key=int, reverse=True):
             out.append(md_table(s3[per], ["qv_rms", "qv_peak", "qv_L1", "qv_L2sq", "w_max", "tau_max", "tau_L1", "tau_L2sq", "TV_tau", "taudot_max", "pos_rmse", "pos_max", "sat_frac"],
                                 f"S3: figure-eight 4 m x 2 m, period {per} s"))
+    if (OUT / "s1_wind_metrics.json").exists():
+        sw = json.load(open(OUT / "s1_wind_metrics.json"))
+        out.append(md_table(sw, ["qv_peak", "qv_L1", "qv_L2sq", "w_max", "tau_max", "tau_L1", "TV_tau", "taudot_max", "pos_rmse", "pos_max", "sat_frac"],
+                            "Wind run: hover in the WindEffects world (non-deterministic, one run per controller)"))
     if (OUT / "s4_metrics.json").exists():
         s4 = json.load(open(OUT / "s4_metrics.json"))
         out.append(md_table(s4, ["qv_peak", "qv_ss", "qv_L1", "ITAE", "recovery_mean", "recovery_max", "w_max", "tau_max", "tau_L1", "TV_tau", "taudot_max", "pos_rmse", "pos_max", "sat_frac"],
