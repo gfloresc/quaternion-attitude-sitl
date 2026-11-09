@@ -1,7 +1,7 @@
 # Report: PX4 SITL validation of the Lipschitz quaternion attitude controller
 
-Status: **in progress** (started 2026-11-09). Sections are filled as the work advances;
-numbers marked *TBD* are not measured yet.
+Status: **complete except for the GitHub publication** (2026-11-09). All numbers are measured;
+run `make analysis` to regenerate tables and figures from `logs/`.
 
 ## 1. Environment
 
@@ -572,18 +572,42 @@ bound `k3 > 0.02–0.2` depending on ρ, far below k3 = 2.
 
 ## 9. Checklist (SPEC Sec. 13)
 
-- [x] `law_check.csv` reproduced to float precision by the C++ module.
-- [x] Gains satisfy Sec. 4 and (59) for each scenario; numbers printed (Sec. 5; re-check after retuning).
-- [x] Closed loop in SITL vs `reference_x500.csv` for S2 at 90° (Sec. 6.1; repeat after any retune).
-- [ ] Saturation never active, or reported where it is.
-- [ ] Identical outer loop, schedule and seeds for the four controllers.
-- [ ] Figures in the paper style; tables with the Sec. 9 metrics.
-- [ ] Video per `video/STYLE.md`, narration numbers equal to the tables.
-- [ ] Repo builds from a clean clone with the README instructions.
+- [x] `law_check.csv` reproduced to float precision by the C++ module (Sec. 2: 1.5e-6 N m float, 2.7e-15 double).
+- [x] Gains satisfy Sec. 4 and (59) for each scenario; numbers printed (Sec. 5, `analysis/gains.py`; the S2 tables print the (59) bound for every measured (δ, ρ)).
+- [x] Closed loop in SITL vs `reference_x500.csv` for S2 at 90°: same qualitative shape; `t_s` and peak torque side by side with the gaps explained (Sec. 6.1).
+- [x] Saturation reported where active: every table carries the fraction of saturated samples (S1: none for the proposed law; S2: 1–3 % at the step; S3: see Sec. 6.4 — the `dOmega_d` feedforward saturates on a position-loop reference, hence the `dOmega_d = 0` rows).
+- [x] Identical outer loop, schedule and seeds for the four controllers (`scenarios/gains.yaml::common`, `scenarios/run_s3.py::OUTER_GAINS`, `disturbance.yaml`, deterministic lockstep; the wind run is the declared non-deterministic exception).
+- [x] Figures in the paper style (`analysis/figures/*.pdf`, `analysis/figstyle.py`); tables with the Sec. 9 metrics (`analysis/out/*_table*.tex`, JSON `*_metrics.json`).
+- [x] Video per `video/STYLE.md` (`video/out/paper_video*.mp4`, `.srt`, `contact_sheet.png`); narration numbers templated from the metrics JSON (`video/make_narration.py`). Logos are placeholders.
+- [ ] Repo builds from a clean clone with the README instructions — verified locally for `make test-law`, `make px4`, the runners and `make analysis`; the clean-clone test needs the GitHub push (`scripts/publish.sh`, not allowed from this session).
 
 ## 10. Open questions
 
-0. The institutional e-mail for `CITATION.cff` is not in the pack; a placeholder is used (`gerardo.flores@example.edu`). Replace it (and confirm the affiliation string) before making the repository visible.
-
-1. *(SPEC 15.1)* QFTSMC saturation in SITL — *TBD after S2 runs*.
-2. *(SPEC 15.2)* Largest feasible S2 angle — *TBD*.
+0. The institutional e-mail for `CITATION.cff` / the video end card is not in the pack; a
+   placeholder is used. Replace it (and confirm the affiliation string) before sharing.
+1. *(SPEC 15.1)* QFTSMC in SITL: with the x500 tuning the raw law does not saturate the motors
+   in S1/S2 (0–1 % of samples at the 1.3 N m limit) but it chatters in a ±0.5 N m, ≈10 Hz
+   limit cycle in hover (TV 16× the proposed law) and sits at the limit 20–85 % of the time
+   in S3. The boundary-layer variant (`phi = 0.2`) is reported as the extra row at 90° (S2) —
+   it behaves like the raw law there; its S1/S3 rows can be added with
+   `run_all.py --controllers ftsmc_bl` if wanted.
+2. *(SPEC 15.2)* 150° recovery is feasible for all four controllers (Sec. 7); no larger angle
+   was requested.
+3. The `dOmega_d` feedforward is harmful when `Q_d` comes from the PX4 position loop (Sec. 8,
+   dev. 15). Options for the paper's tracking claim in SITL: keep `MC_QA_FF_MODE = 1`
+   (reported), or feed an analytic reference (the paper's `Q_d(t)` with analytic `Omega_d`,
+   `dOmega_d`) through offboard attitude setpoints — the law was validated on exactly that
+   reference open-loop (`law_check.csv`), but a closed-loop SITL run of it was not made.
+4. The native cascade is not bound by the 1.3 N m budget of the custom controllers (its
+   reconstructed peak is 1.8–2.7 N m in S2): the SPEC asks to keep its defaults, so the
+   comparison is "stock PX4" vs "budget-limited laws". A budget-matched native row would need
+   `MC_*RATE_MAX`/`CA` limits and is not included.
+5. No integral action: the proposed law (and the PD) keep a steady offset under constant
+   torque bias (S1 bias 1.2°, S4 payload 5.4°), compensated by the position loop. Whether a
+   bias estimator or an outer integrator should be added for flight is a design decision
+   outside the law under test.
+6. Yaw: the isotropic gains with 0.19 N m of yaw authority make the yaw channel saturate first
+   (Sec. 8, dev. 3); per-axis gains (`k3`, `k4` scaled by the axis authority) would be the
+   natural next step, but they change the gain conditions and were not tried.
+7. The wind run used 3 m/s mean wind after 5 m/s blew the x500 (all controllers) out of the
+   position-hold envelope; the stock outer loop, not the attitude loop, sets that limit.
