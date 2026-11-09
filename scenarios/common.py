@@ -190,6 +190,15 @@ class GzLink:
         ok, rep = self.node.request(f"/world/{self.world}/set_physics", req, Physics, Boolean, 5000)
         log(f"set_physics rtf={factor}: {ok and rep.data}")
 
+    def record(self, start: bool, filename: str = "", service: str = "/video/tripod/record", fmt: str = "mp4"):
+        """Start/stop the gz CameraVideoRecorder of the recording camera (video worlds)."""
+        from gz.msgs10.video_record_pb2 import VideoRecord
+        from gz.msgs10.boolean_pb2 import Boolean
+        req = VideoRecord(); req.start = start; req.stop = not start; req.format = fmt; req.save_filename = filename
+        ok, rep = self.node.request(service, req, VideoRecord, Boolean, 5000)
+        log(f"video record {'start' if start else 'stop'} {filename}: {ok and rep.data}")
+        return ok and rep.data
+
     def set_pose(self, name: str, xyz, quat_wxyz):
         from gz.msgs10.pose_pb2 import Pose
         from gz.msgs10.boolean_pb2 import Boolean

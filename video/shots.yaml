@@ -1,0 +1,98 @@
+# Shot list for the paper video (video/STYLE.md Sec. 3). Each shot names the scenario run
+# whose ULog/recording it uses, the sim-time window [start, stop] relative to the run's
+# reference instant (S1: schedule activation; S2: setpoint step; S3: start of the recorded
+# laps), the playback speed and the overlays. video/make_video.py reads this file.
+#
+# Recordings are produced by scenarios/record_*.py (gz CameraVideoRecorder, tripod camera,
+# 1920x1080 @ 60 fps, sim time) and stored in video/shots/<name>.mp4 with their sim-time
+# stamps in video/shots/<name>.json; HUD and PiP plots are regenerated from the ULog.
+fps: 30
+resolution: [1920, 1080]
+shots:
+  - id: title
+    kind: card
+    duration: 6.0
+  - id: ch1
+    kind: chapter
+    number: 1
+    title: "The controller"
+    subtitle: "Static Lipschitz quaternion feedback"
+    duration: 2.5
+  - id: formula
+    kind: formula
+    duration: 21.5
+    background: shots/static_x500.png
+  - id: ch2
+    kind: chapter
+    number: 2
+    title: "Setup"
+    subtitle: "PX4 SITL · Gazebo Harmonic · x500"
+    duration: 2.5
+  - id: setup
+    kind: flight
+    source: shots/setup_orbit.mp4
+    duration: 17.5
+    hud: false
+  - id: ch3
+    kind: chapter
+    number: 3
+    title: "Hover under torque disturbances"
+    subtitle: "Scenario S1"
+    duration: 2.5
+  - id: s1_proposed
+    kind: flight
+    scenario: s1
+    controller: lipschitz
+    window: [1.5, 17.0]
+    slowmo: {window: [14.9, 15.6], speed: 0.25}
+    pip: ["qe", "tau"]
+    lower_third: lipschitz
+  - id: s1_grid
+    kind: grid
+    scenario: s1
+    controllers: [lipschitz, native, pd, ftsmc]
+    window: [8.5, 16.5]
+    slowmo: {window: [14.9, 15.6], speed: 0.25}
+    pip: ["qe"]
+  - id: ch4
+    kind: chapter
+    number: 4
+    title: "Large-angle recovery"
+    subtitle: "Scenario S2"
+    duration: 2.5
+  - id: s2
+    kind: flight
+    scenario: s2
+    controller: lipschitz
+    angles: [90, 120, 150]
+    window: [-0.5, 2.0]
+    speed: 0.5
+    pip: ["qe", "tau"]
+    hud_altitude: true
+  - id: ch5
+    kind: chapter
+    number: 5
+    title: "Aggressive tracking"
+    subtitle: "Scenario S3"
+    duration: 2.5
+  - id: s3
+    kind: flight
+    scenario: s3
+    controller: lipschitz
+    period: 6
+    window: [0.0, 12.0]
+    pip: ["qe4"]
+  - id: s4
+    kind: flight
+    scenario: s4
+    controller: lipschitz
+    window: [1.0, 9.0]
+    pip: ["qe", "tau"]
+    optional: true
+  - id: results
+    kind: table
+    scenario: s1
+    duration: 15.0
+  - id: end
+    kind: card
+    duration: 5.0

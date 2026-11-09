@@ -39,6 +39,11 @@ def analyze(ulg: Path, angle_deg: float, window_max=4.0):
     qe_sp = quat_error(q_sp[k:], np.tile(q_d, (len(q_sp) - k, 1)))
     moved = np.where(principal_angle(qe_sp) > np.radians(3.0))[0]
     window = min(window_max, t_sp[k + moved[0]] - t0) if len(moved) else window_max
+    # ... or when the thrust setpoint leaves hover (braking phase at full thrust)
+    tth = L.t("vehicle_thrust_setpoint"); th = L.f("vehicle_thrust_setpoint", "xyz[2]")
+    mth = (tth > t0 + 0.2) & (np.abs(th - th[np.searchsorted(tth, t0 + 0.1)]) > 0.1)
+    if mth.any():
+        window = min(window, tth[np.argmax(mth)] - t0)
     m = (t_w >= t0) & (t_w <= t0 + window)
     t = t_w[m]; W = w[m]; Q = interp_quat(t_att, q, t)
     Qe = quat_error(Q, np.tile(q_d, (len(t), 1))); qv = np.linalg.norm(Qe[:, 1:], axis=1); wn = np.linalg.norm(W, axis=1)

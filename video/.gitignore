@@ -1,0 +1,5 @@
+voices/*.onnx
+voices/*.onnx.json
+out/
+shots/
+audio/
