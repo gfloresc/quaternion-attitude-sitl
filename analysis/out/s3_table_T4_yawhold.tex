@@ -1,0 +1,25 @@
+\begin{table}[t]
+\centering
+\caption{S3: figure-eight 4\,m$\times$2\,m, period 4\,s, yaw held, 12\,s window, x500 SITL.}
+\label{tab:s3_T4_yawhold}
+\begin{tabular}{lrrrrr}
+\toprule
+Metric & Proposed & Proposed ($\dot\Omega_d=0$) & PX4 native & PD & QFTSMC \\
+\midrule
+$\|q_e\|$ RMS & \textbf{0.1535} & 0.2128 & 0.2656 & 0.1580 & 0.1682 \\
+$\|q_v\|_{\max}$ & \textbf{0.3215} & 0.4509 & 0.5212 & 0.4085 & 0.3907 \\
+$\|q_v\|_{L_1}$ & 1.6664 & 2.1227 & 2.7378 & \textbf{1.5785} & 1.6244 \\
+$\|q_v\|_{L_2}^2$ & \textbf{0.28377} & 0.54215 & 0.84279 & 0.29944 & 0.34087 \\
+$\|\Omega\|_{\max}$ [rad/s] & 6.157 & 3.835 & 4.341 & 4.936 & \textbf{3.793} \\
+$\|\tau\|_{\max}$ [N\,m] & 1.300 & 1.109 & \textbf{0.553} & 0.894 & 1.300 \\
+$\|\tau\|_{L_1}$ [N\,m\,s] & 8.648 & 3.806 & \textbf{2.491} & 3.607 & 5.302 \\
+$\|\tau\|_{L_2}^2$ [N$^2$m$^2$s] & 8.7720 & 1.8535 & \textbf{0.6890} & 1.4450 & 2.7654 \\
+TV($\tau$) [N\,m] & 1124.15 & 369.01 & \textbf{72.42} & 216.07 & 507.08 \\
+$\|\dot\tau\|_{\max}$ [N\,m/s] & 685.2 & 353.7 & \textbf{74.3} & 219.5 & 409.6 \\
+pos. RMSE [m] & 1.387 & 1.736 & 1.923 & \textbf{1.227} & 1.571 \\
+pos. max exc. [m] & 2.215 & 2.905 & 3.154 & \textbf{1.833} & 2.437 \\
+saturation [\%] & 49.9 & 18.1 & \textbf{0.0} & 8.1 & 44.2 \\
+\bottomrule
+\end{tabular}
+\\[2pt]\footnotesize Log/control rate 240 Hz; attitude error vs the attitude setpoint of the (identical) PX4 position loop; position error vs the commanded trajectory.
+\end{table}

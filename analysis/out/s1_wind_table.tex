@@ -2,24 +2,24 @@
 \centering
 \caption{Wind run: hover in the Gazebo WindEffects world (mean 5.4 m/s with gusts), 20 s window, x500 SITL (non-deterministic, one run per controller).}
 \label{tab:s1_wind}
-\begin{tabular}{lrrrr}
+\begin{tabular}{lrrrrr}
 \toprule
-Metric & Proposed & PX4 native & PD & QFTSMC \\
+Metric & Proposed & Proposed ($\dot\Omega_d=0$) & PX4 native & PD & QFTSMC \\
 \midrule
-$\|q_v\|_{\max}$ & 0.0325 & \textbf{0.0146} & 0.0226 & 0.0151 \\
-$\|q_v\|_{L_1}$ & 0.5114 & 0.1458 & 0.3095 & \textbf{0.0969} \\
-$\|q_v\|_{L_2}^2$ & 0.01330 & 0.00113 & 0.00496 & \textbf{0.00060} \\
-$\|\Omega\|_{\max}$ [rad/s] & 0.546 & \textbf{0.102} & 0.506 & 1.001 \\
-$\|\Omega\|_{L_2}^2$ & 0.6371 & \textbf{0.0575} & 0.4045 & 1.9339 \\
-$\|\tau\|_{\max}$ [N\,m] & 0.804 & \textbf{0.072} & 0.115 & 1.300 \\
-$\|\tau\|_{L_1}$ [N\,m\,s] & 3.980 & \textbf{0.649} & 0.748 & 7.207 \\
-$\|\tau\|_{L_2}^2$ [N$^2$m$^2$s] & 1.0747 & \textbf{0.0237} & 0.0363 & 2.7895 \\
-TV($\tau$) [N\,m] & 570.96 & \textbf{16.56} & 59.19 & 555.04 \\
-$\|\dot\tau\|_{\max}$ [N\,m/s] & 263.8 & \textbf{5.0} & 27.1 & 288.1 \\
-pos. RMSE [m] & \textbf{0.561} & 0.808 & 0.838 & 0.637 \\
-pos. max exc. [m] & \textbf{0.960} & 1.246 & 1.328 & 1.097 \\
-saturation [\%] & \textbf{0.0} & \textbf{0.0} & \textbf{0.0} & 0.6 \\
+$\|q_v\|_{\max}$ & 0.0325 & 0.0240 & \textbf{0.0146} & 0.0226 & 0.0151 \\
+$\|q_v\|_{L_1}$ & 0.5114 & 0.3433 & 0.1458 & 0.3095 & \textbf{0.0969} \\
+$\|q_v\|_{L_2}^2$ & 0.01330 & 0.00607 & 0.00113 & 0.00496 & \textbf{0.00060} \\
+$\|\Omega\|_{\max}$ [rad/s] & 0.546 & 0.515 & \textbf{0.102} & 0.506 & 1.001 \\
+$\|\Omega\|_{L_2}^2$ & 0.6371 & 0.4226 & \textbf{0.0575} & 0.4045 & 1.9339 \\
+$\|\tau\|_{\max}$ [N\,m] & 0.804 & 0.189 & \textbf{0.072} & 0.115 & 1.300 \\
+$\|\tau\|_{L_1}$ [N\,m\,s] & 3.980 & 1.034 & \textbf{0.649} & 0.748 & 7.207 \\
+$\|\tau\|_{L_2}^2$ [N$^2$m$^2$s] & 1.0747 & 0.0726 & \textbf{0.0237} & 0.0363 & 2.7895 \\
+TV($\tau$) [N\,m] & 570.96 & 101.63 & \textbf{16.56} & 59.19 & 555.04 \\
+$\|\dot\tau\|_{\max}$ [N\,m/s] & 263.8 & 36.6 & \textbf{5.0} & 27.1 & 288.1 \\
+pos. RMSE [m] & 0.561 & \textbf{0.505} & 0.808 & 0.838 & 0.637 \\
+pos. max exc. [m] & 0.960 & \textbf{0.924} & 1.246 & 1.328 & 1.097 \\
+saturation [\%] & \textbf{0.0} & \textbf{0.0} & \textbf{0.0} & \textbf{0.0} & 0.6 \\
 \bottomrule
 \end{tabular}
-\\[2pt]\footnotesize Log/control rate 242 Hz.
+\\[2pt]\footnotesize Log/control rate 241 Hz.
 \end{table}

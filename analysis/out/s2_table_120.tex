@@ -6,23 +6,23 @@
 \toprule
 Metric & Proposed & PX4 native & PD & QFTSMC \\
 \midrule
-$\delta=q_{0e}(0)$ & 0.501 & 0.500 & 0.505 & \textbf{0.536} \\
-$\rho=\|\Omega(0)\|$ [rad/s] & 0.31 & 0.40 & \textbf{0.44} & 0.41 \\
+$\delta=q_{0e}(0)$ & 0.500 & 0.500 & 0.505 & \textbf{0.536} \\
+$\rho=\|\Omega(0)\|$ [rad/s] & 0.25 & 0.40 & \textbf{0.44} & 0.41 \\
 $t_s$ (5\,\%) [s] & 0.92 & \textbf{0.67} & 1.01 & 1.02 \\
 $t_s$ ($\|q_e\|<0.05$) [s] & 0.90 & \textbf{0.65} & 0.97 & 0.99 \\
-$\|q_v\|_{L_1}$ & 0.3962 & \textbf{0.3117} & 0.3219 & 0.3951 \\
-ITAE & 0.1281 & \textbf{0.0792} & 0.0915 & 0.1277 \\
-$\|\Omega\|_{\max}$ [rad/s] & \textbf{3.745} & 4.457 & 5.369 & 3.977 \\
-$\|\Omega\|_{L_2}^2$ & 5.3535 & 7.3856 & 9.4509 & \textbf{4.8088} \\
-$\|q_v(T)\|$ & 0.0337 & 0.0103 & 0.0225 & \textbf{0.0042} \\
+$\|q_v\|_{L_1}$ & 0.3941 & \textbf{0.3117} & 0.3219 & 0.3951 \\
+ITAE & 0.1263 & \textbf{0.0792} & 0.0915 & 0.1277 \\
+$\|\Omega\|_{\max}$ [rad/s] & \textbf{3.774} & 4.457 & 5.369 & 3.977 \\
+$\|\Omega\|_{L_2}^2$ & 5.3761 & 7.3856 & 9.4509 & \textbf{4.8088} \\
+$\|q_v(T)\|$ & 0.0341 & 0.0103 & 0.0225 & \textbf{0.0042} \\
 $\|\tau\|_{\max}$ [N\,m] & 1.300 & 1.844 & \textbf{0.811} & 1.121 \\
 $\|\tau\|_{L_1}$ [N\,m\,s] & 0.342 & 0.318 & \textbf{0.300} & 0.520 \\
-$\|\tau\|_{L_2}^2$ [N$^2$m$^2$s] & 0.1390 & 0.1654 & \textbf{0.1230} & 0.2084 \\
-TV($\tau$) [N\,m] & 3.50 & 5.11 & \textbf{2.88} & 17.17 \\
-$\|\dot\tau\|_{\max}$ [N\,m/s] & \textbf{173.1} & 482.7 & 221.3 & 178.9 \\
-altitude loss [m] & 18.82 & \textbf{18.28} & 18.79 & 22.48 \\
-saturation [\%] & 1.7 & \textbf{0.0} & \textbf{0.0} & 3.2 \\
+$\|\tau\|_{L_2}^2$ [N$^2$m$^2$s] & 0.1401 & 0.1654 & \textbf{0.1230} & 0.2084 \\
+TV($\tau$) [N\,m] & 3.44 & 5.11 & \textbf{2.88} & 17.17 \\
+$\|\dot\tau\|_{\max}$ [N\,m/s] & 344.5 & 482.7 & 221.3 & \textbf{178.9} \\
+altitude loss [m] & 18.94 & \textbf{18.28} & 18.79 & 22.48 \\
+saturation [\%] & 2.2 & \textbf{0.0} & \textbf{0.0} & 3.2 \\
 \bottomrule
 \end{tabular}
-\\[2pt]\footnotesize Log/control rate 241 Hz; window = regulation phase (1.5 s). Altitude loss over the window (the vehicle falls while tilted).
+\\[2pt]\footnotesize Log/control rate 240 Hz; window = regulation phase (1.5 s). Altitude loss over the window (the vehicle falls while tilted).
 \end{table}

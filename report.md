@@ -363,6 +363,135 @@ bounded disturbances in the paper) and is the one deviation of the proposed law 
 controller would have to address (an outer integral or a torque-bias estimator, both outside
 the law under test).
 
+### 6.4 S3: aggressive figure-eight tracking
+
+Setup: lemniscate 4 m × 2 m (`x = 2 sin ωt`, `y = sin 2ωt`) at 5 m, one ramp-up lap, three
+recorded laps, one ramp-down lap, offboard position + velocity setpoints at 50 Hz through the
+PX4 position loop with the common S3 outer-loop gains (Sec. 8, dev. 14); yaw either along the
+rate-limited (60°/s) velocity heading or held (Sec. 8, dev. 13). Attitude error is measured
+against the attitude setpoint produced by the (identical) position loop, position error
+against the commanded trajectory. Logs `logs/s3/`, figures `analysis/figures/fig_s3_*.pdf`
+(time histories and x–y paths), tables `analysis/out/s3_table_*.tex`. The proposed law is
+flown with and without the `dOmega_d` feedforward (dev. 15).
+
+**S3: figure-eight 4 m x 2 m, period 6 s, yaw held**
+
+| Metric | Proposed | Proposed (dΩ_d = 0) | PX4 native | PD | QFTSMC |
+|---|---|---|---|---|---|
+| |q_e| RMS | 0.176 | 0.053 | 0.109 | 0.050 | **0.033** |
+| |q_v|_max | 0.3161 | 0.1742 | 0.1840 | 0.1465 | **0.1333** |
+| |q_v|_L1 | 2.9464 | 0.8214 | 1.7627 | 0.7933 | **0.4777** |
+| |q_v|_L2² | 0.55759 | 0.05119 | 0.21406 | 0.04475 | **0.02011** |
+| |Ω|_max [rad/s] | 3.907 | 3.300 | **1.525** | 2.993 | 3.028 |
+| |τ|_max [N m] | 1.300 | 1.300 | **0.169** | 0.769 | 1.300 |
+| |τ|_L1 [N m s] | 15.213 | 6.634 | **1.290** | 3.971 | 10.675 |
+| |τ|_L2² [N²m²s] | 17.3122 | 3.3180 | **0.1074** | 1.1288 | 7.3436 |
+| TV(τ) [N m] | 2352.22 | 1047.67 | **127.54** | 585.80 | 1600.32 |
+| |d/dt τ|_max [N m/s] | 819.1 | 371.2 | **48.7** | 207.6 | 546.1 |
+| pos. RMSE [m] | 0.874 | 0.454 | 0.623 | **0.432** | 0.452 |
+| pos. max exc. [m] | 1.495 | 0.763 | 0.908 | 0.708 | **0.707** |
+| saturation [%] | 53.5 | 1.7 | **0.0** | **0.0** | 20.1 |
+
+**S3: figure-eight 4 m x 2 m, period 6 s, yaw along the velocity heading, rate-limited to 60°/s**
+
+| Metric | Proposed | Proposed (dΩ_d = 0) | PX4 native | PD | QFTSMC |
+|---|---|---|---|---|---|
+| |q_e| RMS | 0.522 | 0.151 | 0.226 | **0.122** | 0.126 |
+| |q_v|_max | 0.7723 | 0.2669 | 0.3499 | 0.3016 | **0.2307** |
+| |q_v|_L1 | 8.9981 | 2.5268 | 3.8517 | **1.8412** | 2.0626 |
+| |q_v|_L2² | 4.90112 | 0.41092 | 0.91474 | **0.26904** | 0.28346 |
+| |Ω|_max [rad/s] | 3.450 | 2.870 | **2.372** | 3.005 | 3.401 |
+| |τ|_max [N m] | 1.300 | 0.962 | **0.243** | 0.540 | 1.300 |
+| |τ|_L1 [N m s] | 10.084 | 6.134 | **2.086** | 4.315 | 8.511 |
+| |τ|_L2² [N²m²s] | 8.7595 | 2.7634 | **0.3045** | 1.2346 | 4.6768 |
+| TV(τ) [N m] | 1529.07 | 876.22 | **118.36** | 531.10 | 1182.03 |
+| |d/dt τ|_max [N m/s] | 746.7 | 325.5 | **41.7** | 201.5 | 436.2 |
+| pos. RMSE [m] | 0.987 | 0.654 | 0.619 | **0.560** | 0.635 |
+| pos. max exc. [m] | 1.593 | 1.021 | 0.906 | **0.855** | 0.944 |
+| saturation [%] | 74.5 | 32.4 | **0.0** | 32.2 | 63.5 |
+
+**S3: figure-eight 4 m x 2 m, period 4 s, yaw held**
+
+| Metric | Proposed | Proposed (dΩ_d = 0) | PX4 native | PD | QFTSMC |
+|---|---|---|---|---|---|
+| |q_e| RMS | **0.154** | 0.213 | 0.266 | 0.158 | 0.168 |
+| |q_v|_max | **0.3215** | 0.4509 | 0.5212 | 0.4085 | 0.3907 |
+| |q_v|_L1 | 1.6664 | 2.1227 | 2.7378 | **1.5785** | 1.6244 |
+| |q_v|_L2² | **0.28377** | 0.54215 | 0.84279 | 0.29944 | 0.34087 |
+| |Ω|_max [rad/s] | 6.157 | 3.835 | 4.341 | 4.936 | **3.793** |
+| |τ|_max [N m] | 1.300 | 1.109 | **0.553** | 0.894 | 1.300 |
+| |τ|_L1 [N m s] | 8.648 | 3.806 | **2.491** | 3.607 | 5.302 |
+| |τ|_L2² [N²m²s] | 8.7720 | 1.8535 | **0.6890** | 1.4450 | 2.7654 |
+| TV(τ) [N m] | 1124.15 | 369.01 | **72.42** | 216.07 | 507.08 |
+| |d/dt τ|_max [N m/s] | 685.2 | 353.7 | **74.3** | 219.5 | 409.6 |
+| pos. RMSE [m] | 1.387 | 1.736 | 1.923 | **1.227** | 1.571 |
+| pos. max exc. [m] | 2.215 | 2.905 | 3.154 | **1.833** | 2.437 |
+| saturation [%] | 49.9 | 18.1 | **0.0** | 8.1 | 44.2 |
+
+**S3: figure-eight 4 m x 2 m, period 4 s, yaw along the velocity heading, rate-limited to 60°/s**
+
+| Metric | Proposed | Proposed (dΩ_d = 0) | PX4 native | PD | QFTSMC |
+|---|---|---|---|---|---|
+| |q_e| RMS | 0.485 | 0.211 | 0.272 | 0.195 | **0.190** |
+| |q_v|_max | 0.8231 | 0.4412 | 0.5779 | **0.3987** | 0.4236 |
+| |q_v|_L1 | 5.2538 | 2.2614 | 3.0271 | 2.0830 | **2.0013** |
+| |q_v|_L2² | 2.83694 | 0.53628 | 0.88666 | 0.45806 | **0.43480** |
+| |Ω|_max [rad/s] | 5.258 | **3.943** | 4.329 | 5.003 | 4.483 |
+| |τ|_max [N m] | 1.300 | 0.974 | **0.633** | 0.857 | 1.300 |
+| |τ|_L1 [N m s] | 8.184 | 3.888 | **2.508** | 3.919 | 4.972 |
+| |τ|_L2² [N²m²s] | 7.7222 | 1.7201 | **0.6788** | 1.5228 | 2.4557 |
+| TV(τ) [N m] | 1069.93 | 394.35 | **71.99** | 238.89 | 520.35 |
+| |d/dt τ|_max [N m/s] | 673.4 | 363.8 | **76.9** | 220.0 | 404.6 |
+| pos. RMSE [m] | **1.273** | 1.725 | 2.121 | 1.376 | 1.613 |
+| pos. max exc. [m] | 1.989 | 2.708 | 3.360 | **1.972** | 2.271 |
+| saturation [%] | 89.6 | 47.1 | **0.0** | 43.4 | 74.6 |
+
+Reading, 6 s period with yaw held (the clean tilt-tracking case): the proposed law without
+the `dOmega_d` feedforward tracks the attitude setpoint with an RMS error of 0.053
+(20° peak), half the native cascade's 0.109 and close to the PD (0.050); the
+raw QFTSMC is the most accurate (0.033) at the price of a torque that chatters at the
+1.3 N m limit 20 % of the time (TV 1600 N m). The proposed law's own torque is still far
+less smooth than in S1 (TV 1048 vs native 128 N m): the remaining roughness comes from
+`Omega_d`, obtained by differentiating a 125 Hz setpoint stream (≈0.4 rad/s RMS after the
+20 Hz filter), through the `k4 Omega~` and `J [Omega]x Re^T Omega_d` terms; with the full
+`dOmega_d` feedforward (row "Proposed") the noise saturates the law (74 % of the
+samples) and the tracking is the worst of all, which is why `MC_QA_FF_MODE = 1` is the
+recommended setting on a position-loop-driven reference. Position tracking (RMSE ≈ 0.45–0.65 m
+for all controllers at 6 s) is limited by the outer loop, not by the attitude loop.
+With yaw following the heading (60°/s limit) the yaw channel saturates its 0.19 N m for every
+custom controller and the errors double; at the 4 s period (4.4 m/s, 6.9 m/s² of lateral
+acceleration) the position loop itself cannot follow the figure (RMSE 1.2–2.1 m, max 2–3 m)
+and all attitude loops saturate: the 4 s figure-eight is beyond the x500 as flown here and is
+reported as a limit rather than as a comparison.
+
+### 6.5 Wind run (non-deterministic disturbance)
+
+World `quat_att_wind` with Gazebo `WindEffects` (mean 3 m/s north, 1 m/s east, ±30 %
+sinusoidal and Gaussian gusts) acting on the `x500_wind` model (`enable_wind` on `base_link`),
+hover at 2 m for 20 s, one run per controller. Logs `logs/s1_wind/`.
+
+**Wind run: hover in the WindEffects world (non-deterministic, one run per controller)**
+
+| Metric | Proposed | Proposed (dΩ_d = 0) | PX4 native | PD | QFTSMC |
+|---|---|---|---|---|---|
+| |q_v|_max | 0.0325 | 0.0240 | **0.0146** | 0.0226 | 0.0151 |
+| |q_v|_L1 | 0.5114 | 0.3433 | 0.1458 | 0.3095 | **0.0969** |
+| |q_v|_L2² | 0.01330 | 0.00607 | 0.00113 | 0.00496 | **0.00060** |
+| |Ω|_max [rad/s] | 0.546 | 0.515 | **0.102** | 0.506 | 1.001 |
+| |τ|_max [N m] | 0.804 | 0.189 | **0.072** | 0.115 | 1.300 |
+| |τ|_L1 [N m s] | 3.980 | 1.034 | **0.649** | 0.748 | 7.207 |
+| TV(τ) [N m] | 570.96 | 101.63 | **16.56** | 59.19 | 555.04 |
+| |d/dt τ|_max [N m/s] | 263.8 | 36.6 | **5.0** | 27.1 | 288.1 |
+| pos. RMSE [m] | 0.561 | **0.505** | 0.808 | 0.838 | 0.637 |
+| pos. max exc. [m] | 0.960 | **0.924** | 1.246 | 1.328 | 1.097 |
+| saturation [%] | **0.0** | **0.0** | **0.0** | **0.0** | 0.6 |
+
+Reading: the wind acts mostly as a force (position excursions of 0.6–0.8 m for every
+controller, set by the outer loop); the attitude errors stay below 4° for all. The proposed law
+with the `dOmega_d` feedforward again turns the position-loop setpoint noise into torque
+noise (TV 571 N m); without it (`dOmega_d = 0`) the torque is 102 N m of total
+variation with a 2.8° peak error, versus 17 N m and 1.7° for the native cascade.
+
 ## 7. S2 angle limit
 
 Recovery from 150° roll (the largest angle requested) is feasible on the x500 with every
