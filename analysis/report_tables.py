@@ -19,12 +19,12 @@ MD_LABELS = {k: v[0].replace("$", "").replace("\\|", "|").replace("\\,", " ").re
              for k, v in METRIC_LABELS.items()}
 MD_LABELS.update({"ts_abs005": "t_s (|q_e| < 0.05) [s]", "rho": "ρ = |Ω(0)| [rad/s]", "delta_q0e": "δ = q0e(0)", "qv_rms": "|q_e| RMS",
                   "qv_ss": "|q_e| steady (payload on)", "qv_peak_deg": "peak error [deg]"})
-ORDER = ["lipschitz", "lipschitz_ff1", "native", "pd", "ftsmc", "ftsmc_bl"]
+ORDER = ["lipschitz", "lipschitz_ff1", "lipschitz_ff0", "native", "pd", "ftsmc", "ftsmc_bl"]
 
 
 def md_table(rows, metrics, title):
     ctrls = [c for c in ORDER if c in rows]
-    lab = {**CONTROLLER_LABELS, "lipschitz_ff1": "Proposed (dΩ_d = 0)"}
+    lab = {**CONTROLLER_LABELS, "lipschitz_ff1": "Proposed (dΩ_d = 0)", "lipschitz_ff0": "Proposed (Ω_d = dΩ_d = 0)"}
     lines = [f"**{title}**", "", "| Metric | " + " | ".join(lab[c] for c in ctrls) + " |", "|---|" + "---|" * len(ctrls)]
     for m in metrics:
         fmt = METRIC_LABELS.get(m, ("", "{:.3f}", "min"))[1]

@@ -34,6 +34,7 @@ BLACK, BLUE, GRAY = "#000000", "#0072BD", "#7A7A7A"
 STYLE = {
     "lipschitz": dict(color=BLACK, ls="-", lw=1.2, zorder=4, label="Proposed"),
     "lipschitz_ff1": dict(color=GRAY, ls="-", lw=1.0, zorder=3, label=r"Proposed ($\dot\Omega_d=0$)"),
+    "lipschitz_ff0": dict(color=GRAY, ls="--", lw=1.0, zorder=3, label=r"Proposed ($\Omega_d=\dot\Omega_d=0$)"),
     "native": dict(color=BLUE, ls="--", lw=0.9, zorder=3, label="PX4 native"),
     "pd": dict(color=GRAY, ls="-.", lw=1.0, zorder=2, label="PD"),
     "ftsmc": dict(color=BLACK, ls=":", lw=1.0, zorder=1, label="QFTSMC"),

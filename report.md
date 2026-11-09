@@ -370,27 +370,28 @@ recorded laps, one ramp-down lap, offboard position + velocity setpoints at 50 H
 PX4 position loop with the common S3 outer-loop gains (Sec. 8, dev. 14); yaw either along the
 rate-limited (60°/s) velocity heading or held (Sec. 8, dev. 13). Attitude error is measured
 against the attitude setpoint produced by the (identical) position loop, position error
-against the commanded trajectory. Logs `logs/s3/`, figures `analysis/figures/fig_s3_*.pdf`
+against the commanded trajectory; the rate column is `|Omega|` for every row (the native
+cascade has no `Omega_d`). Logs `logs/s3/`, figures `analysis/figures/fig_s3_*.pdf`
 (time histories and x–y paths), tables `analysis/out/s3_table_*.tex`. The proposed law is
 flown with and without the `dOmega_d` feedforward (dev. 15).
 
 **S3: figure-eight 4 m x 2 m, period 6 s, yaw held**
 
-| Metric | Proposed | Proposed (dΩ_d = 0) | PX4 native | PD | QFTSMC |
-|---|---|---|---|---|---|
-| |q_e| RMS | 0.176 | 0.053 | 0.109 | 0.050 | **0.033** |
-| |q_v|_max | 0.3161 | 0.1742 | 0.1840 | 0.1465 | **0.1333** |
-| |q_v|_L1 | 2.9464 | 0.8214 | 1.7627 | 0.7933 | **0.4777** |
-| |q_v|_L2² | 0.55759 | 0.05119 | 0.21406 | 0.04475 | **0.02011** |
-| |Ω|_max [rad/s] | 3.907 | 3.300 | **1.525** | 2.993 | 3.028 |
-| |τ|_max [N m] | 1.300 | 1.300 | **0.169** | 0.769 | 1.300 |
-| |τ|_L1 [N m s] | 15.213 | 6.634 | **1.290** | 3.971 | 10.675 |
-| |τ|_L2² [N²m²s] | 17.3122 | 3.3180 | **0.1074** | 1.1288 | 7.3436 |
-| TV(τ) [N m] | 2352.22 | 1047.67 | **127.54** | 585.80 | 1600.32 |
-| |d/dt τ|_max [N m/s] | 819.1 | 371.2 | **48.7** | 207.6 | 546.1 |
-| pos. RMSE [m] | 0.874 | 0.454 | 0.623 | **0.432** | 0.452 |
-| pos. max exc. [m] | 1.495 | 0.763 | 0.908 | 0.708 | **0.707** |
-| saturation [%] | 53.5 | 1.7 | **0.0** | **0.0** | 20.1 |
+| Metric | Proposed | Proposed (dΩ_d = 0) | Proposed (Ω_d = dΩ_d = 0) | PX4 native | PD | QFTSMC |
+|---|---|---|---|---|---|---|
+| |q_e| RMS | 0.176 | 0.053 | 0.261 | 0.109 | 0.050 | **0.033** |
+| |q_v|_max | 0.3161 | 0.1742 | 0.5539 | 0.1840 | 0.1465 | **0.1333** |
+| |q_v|_L1 | 2.9464 | 0.8214 | 3.7145 | 1.7627 | 0.7933 | **0.4777** |
+| |q_v|_L2² | 0.55759 | 0.05119 | 1.22280 | 0.21406 | 0.04475 | **0.02011** |
+| |Ω|_max [rad/s] | 2.624 | **1.437** | 2.630 | 1.525 | 1.789 | 1.560 |
+| |τ|_max [N m] | 1.300 | 1.300 | 0.303 | **0.169** | 0.769 | 1.300 |
+| |τ|_L1 [N m s] | 15.213 | 6.634 | 1.965 | **1.290** | 3.971 | 10.675 |
+| |τ|_L2² [N²m²s] | 17.3122 | 3.3180 | 0.2854 | **0.1074** | 1.1288 | 7.3436 |
+| TV(τ) [N m] | 2352.22 | 1047.67 | **30.45** | 127.54 | 585.80 | 1600.32 |
+| |d/dt τ|_max [N m/s] | 819.1 | 371.2 | **17.1** | 48.7 | 207.6 | 546.1 |
+| pos. RMSE [m] | 0.874 | 0.454 | 2.093 | 0.623 | **0.432** | 0.452 |
+| pos. max exc. [m] | 1.495 | 0.763 | 3.560 | 0.908 | 0.708 | **0.707** |
+| saturation [%] | 53.5 | 1.7 | **0.0** | **0.0** | **0.0** | 20.1 |
 
 **S3: figure-eight 4 m x 2 m, period 6 s, yaw along the velocity heading, rate-limited to 60°/s**
 
@@ -400,7 +401,7 @@ flown with and without the `dOmega_d` feedforward (dev. 15).
 | |q_v|_max | 0.7723 | 0.2669 | 0.3499 | 0.3016 | **0.2307** |
 | |q_v|_L1 | 8.9981 | 2.5268 | 3.8517 | **1.8412** | 2.0626 |
 | |q_v|_L2² | 4.90112 | 0.41092 | 0.91474 | **0.26904** | 0.28346 |
-| |Ω|_max [rad/s] | 3.450 | 2.870 | **2.372** | 3.005 | 3.401 |
+| |Ω|_max [rad/s] | 2.818 | **1.853** | 2.372 | 2.482 | 2.011 |
 | |τ|_max [N m] | 1.300 | 0.962 | **0.243** | 0.540 | 1.300 |
 | |τ|_L1 [N m s] | 10.084 | 6.134 | **2.086** | 4.315 | 8.511 |
 | |τ|_L2² [N²m²s] | 8.7595 | 2.7634 | **0.3045** | 1.2346 | 4.6768 |
@@ -418,7 +419,7 @@ flown with and without the `dOmega_d` feedforward (dev. 15).
 | |q_v|_max | **0.3215** | 0.4509 | 0.5212 | 0.4085 | 0.3907 |
 | |q_v|_L1 | 1.6664 | 2.1227 | 2.7378 | **1.5785** | 1.6244 |
 | |q_v|_L2² | **0.28377** | 0.54215 | 0.84279 | 0.29944 | 0.34087 |
-| |Ω|_max [rad/s] | 6.157 | 3.835 | 4.341 | 4.936 | **3.793** |
+| |Ω|_max [rad/s] | 6.246 | 4.094 | 4.341 | 5.054 | **3.769** |
 | |τ|_max [N m] | 1.300 | 1.109 | **0.553** | 0.894 | 1.300 |
 | |τ|_L1 [N m s] | 8.648 | 3.806 | **2.491** | 3.607 | 5.302 |
 | |τ|_L2² [N²m²s] | 8.7720 | 1.8535 | **0.6890** | 1.4450 | 2.7654 |
@@ -436,7 +437,7 @@ flown with and without the `dOmega_d` feedforward (dev. 15).
 | |q_v|_max | 0.8231 | 0.4412 | 0.5779 | **0.3987** | 0.4236 |
 | |q_v|_L1 | 5.2538 | 2.2614 | 3.0271 | 2.0830 | **2.0013** |
 | |q_v|_L2² | 2.83694 | 0.53628 | 0.88666 | 0.45806 | **0.43480** |
-| |Ω|_max [rad/s] | 5.258 | **3.943** | 4.329 | 5.003 | 4.483 |
+| |Ω|_max [rad/s] | 5.258 | **3.943** | 4.329 | 5.009 | 4.254 |
 | |τ|_max [N m] | 1.300 | 0.974 | **0.633** | 0.857 | 1.300 |
 | |τ|_L1 [N m s] | 8.184 | 3.888 | **2.508** | 3.919 | 4.972 |
 | |τ|_L2² [N²m²s] | 7.7222 | 1.7201 | **0.6788** | 1.5228 | 2.4557 |
@@ -456,7 +457,11 @@ less smooth than in S1 (TV 1048 vs native 128 N m): the remaining roughness come
 20 Hz filter), through the `k4 Omega~` and `J [Omega]x Re^T Omega_d` terms; with the full
 `dOmega_d` feedforward (row "Proposed") the noise saturates the law (74 % of the
 samples) and the tracking is the worst of all, which is why `MC_QA_FF_MODE = 1` is the
-recommended setting on a position-loop-driven reference. Position tracking (RMSE ≈ 0.45–0.65 m
+recommended setting on a position-loop-driven reference. Removing `Omega_d` as well
+(row "Proposed (Ω_d = dΩ_d = 0)", one extra run) gives a torque as smooth as the native one
+(TV 30 N m) but the `k4 Omega~` term then damps the body rate towards zero instead of
+towards the moving setpoint and the tracking collapses (RMS 0.261, position RMSE
+2.1 m): the rate feedforward is essential, its derivative is not. Position tracking (RMSE ≈ 0.45–0.65 m
 for all controllers at 6 s) is limited by the outer loop, not by the attitude loop.
 With yaw following the heading (60°/s limit) the yaw channel saturates its 0.19 N m for every
 custom controller and the errors double; at the 4 s period (4.4 m/s, 6.9 m/s² of lateral

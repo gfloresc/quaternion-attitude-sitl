@@ -89,13 +89,13 @@ METRIC_LABELS = {
     "recovery_max": (r"max recovery [s]", "{:.2f}", "min"),
     "sat_frac": (r"saturation [\%]", "{:.1f}", "min"),
 }
-CONTROLLER_LABELS = {"lipschitz": "Proposed", "lipschitz_ff1": r"Proposed ($\dot\Omega_d=0$)", "native": "PX4 native", "pd": "PD", "ftsmc": "QFTSMC",
+CONTROLLER_LABELS = {"lipschitz": "Proposed", "lipschitz_ff1": r"Proposed ($\dot\Omega_d=0$)", "lipschitz_ff0": r"Proposed ($\Omega_d=\dot\Omega_d=0$)", "native": "PX4 native", "pd": "PD", "ftsmc": "QFTSMC",
                      "ftsmc_bl": "QFTSMC (b.l.)"}
 
 
 def latex_table(rows: dict[str, dict], metrics: list[str], caption: str, label: str, note: str = "") -> str:
     """rows: {controller: {metric: value}} -> booktabs table, best value in bold."""
-    ctrls = [c for c in ["lipschitz", "lipschitz_ff1", "native", "pd", "ftsmc", "ftsmc_bl"] if c in rows]
+    ctrls = [c for c in ["lipschitz", "lipschitz_ff1", "lipschitz_ff0", "native", "pd", "ftsmc", "ftsmc_bl"] if c in rows]
     out = [r"\begin{table}[t]", r"\centering", rf"\caption{{{caption}}}", rf"\label{{{label}}}",
            r"\begin{tabular}{l" + "r" * len(ctrls) + "}", r"\toprule",
            "Metric & " + " & ".join(CONTROLLER_LABELS[c] for c in ctrls) + r" \\", r"\midrule"]

@@ -2,23 +2,23 @@
 \centering
 \caption{S3: figure-eight 4\,m$\times$2\,m, period 6\,s, yaw held, 18\,s window, x500 SITL.}
 \label{tab:s3_T6_yawhold}
-\begin{tabular}{lrrrrr}
+\begin{tabular}{lrrrrrr}
 \toprule
-Metric & Proposed & Proposed ($\dot\Omega_d=0$) & PX4 native & PD & QFTSMC \\
+Metric & Proposed & Proposed ($\dot\Omega_d=0$) & Proposed ($\Omega_d=\dot\Omega_d=0$) & PX4 native & PD & QFTSMC \\
 \midrule
-$\|q_e\|$ RMS & 0.1762 & 0.0532 & 0.1092 & 0.0498 & \textbf{0.0334} \\
-$\|q_v\|_{\max}$ & 0.3161 & 0.1742 & 0.1840 & 0.1465 & \textbf{0.1333} \\
-$\|q_v\|_{L_1}$ & 2.9464 & 0.8214 & 1.7627 & 0.7933 & \textbf{0.4777} \\
-$\|q_v\|_{L_2}^2$ & 0.55759 & 0.05119 & 0.21406 & 0.04475 & \textbf{0.02011} \\
-$\|\Omega\|_{\max}$ [rad/s] & 3.907 & 3.300 & \textbf{1.525} & 2.993 & 3.028 \\
-$\|\tau\|_{\max}$ [N\,m] & 1.300 & 1.300 & \textbf{0.169} & 0.769 & 1.300 \\
-$\|\tau\|_{L_1}$ [N\,m\,s] & 15.213 & 6.634 & \textbf{1.290} & 3.971 & 10.675 \\
-$\|\tau\|_{L_2}^2$ [N$^2$m$^2$s] & 17.3122 & 3.3180 & \textbf{0.1074} & 1.1288 & 7.3436 \\
-TV($\tau$) [N\,m] & 2352.22 & 1047.67 & \textbf{127.54} & 585.80 & 1600.32 \\
-$\|\dot\tau\|_{\max}$ [N\,m/s] & 819.1 & 371.2 & \textbf{48.7} & 207.6 & 546.1 \\
-pos. RMSE [m] & 0.874 & 0.454 & 0.623 & \textbf{0.432} & 0.452 \\
-pos. max exc. [m] & 1.495 & 0.763 & 0.908 & 0.708 & \textbf{0.707} \\
-saturation [\%] & 53.5 & 1.7 & \textbf{0.0} & \textbf{0.0} & 20.1 \\
+$\|q_e\|$ RMS & 0.1762 & 0.0532 & 0.2606 & 0.1092 & 0.0498 & \textbf{0.0334} \\
+$\|q_v\|_{\max}$ & 0.3161 & 0.1742 & 0.5539 & 0.1840 & 0.1465 & \textbf{0.1333} \\
+$\|q_v\|_{L_1}$ & 2.9464 & 0.8214 & 3.7145 & 1.7627 & 0.7933 & \textbf{0.4777} \\
+$\|q_v\|_{L_2}^2$ & 0.55759 & 0.05119 & 1.22280 & 0.21406 & 0.04475 & \textbf{0.02011} \\
+$\|\Omega\|_{\max}$ [rad/s] & 2.624 & \textbf{1.437} & 2.630 & 1.525 & 1.789 & 1.560 \\
+$\|\tau\|_{\max}$ [N\,m] & 1.300 & 1.300 & 0.303 & \textbf{0.169} & 0.769 & 1.300 \\
+$\|\tau\|_{L_1}$ [N\,m\,s] & 15.213 & 6.634 & 1.965 & \textbf{1.290} & 3.971 & 10.675 \\
+$\|\tau\|_{L_2}^2$ [N$^2$m$^2$s] & 17.3122 & 3.3180 & 0.2854 & \textbf{0.1074} & 1.1288 & 7.3436 \\
+TV($\tau$) [N\,m] & 2352.22 & 1047.67 & \textbf{30.45} & 127.54 & 585.80 & 1600.32 \\
+$\|\dot\tau\|_{\max}$ [N\,m/s] & 819.1 & 371.2 & \textbf{17.1} & 48.7 & 207.6 & 546.1 \\
+pos. RMSE [m] & 0.874 & 0.454 & 2.093 & 0.623 & \textbf{0.432} & 0.452 \\
+pos. max exc. [m] & 1.495 & 0.763 & 3.560 & 0.908 & 0.708 & \textbf{0.707} \\
+saturation [\%] & 53.5 & 1.7 & \textbf{0.0} & \textbf{0.0} & \textbf{0.0} & 20.1 \\
 \bottomrule
 \end{tabular}
 \\[2pt]\footnotesize Log/control rate 240 Hz; attitude error vs the attitude setpoint of the (identical) PX4 position loop; position error vs the commanded trajectory.

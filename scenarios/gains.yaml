@@ -38,6 +38,15 @@ controllers:
     MC_QL_B: 0.05
     MC_QL_TAU_MAX: 1.3
     MC_QA_FF_MODE: 1
+  lipschitz_ff0:           # proposed law with Omega_d = dOmega_d = 0 (regulation towards the moving setpoint)
+    MC_ATT_CTRL_SEL: 1
+    MC_QL_K1: 0.05
+    MC_QL_K3: 2.0
+    MC_QL_K4: 0.35
+    MC_QL_KAPPA: 0.3
+    MC_QL_B: 0.05
+    MC_QL_TAU_MAX: 1.3
+    MC_QA_FF_MODE: 0
   pd:                      # tuned on S2 at 90 deg: t_s = 0.80 s (proposed 0.81 s), peak 0.93 N m (scenarios/tune_s2.py)
     MC_ATT_CTRL_SEL: 2
     MC_QPD_KQ: 1.0

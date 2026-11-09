@@ -30,12 +30,13 @@ def analyze(ulg: Path, info: dict):
     ta, q = L.attitude(); Q = interp_quat(ta, q, t)
     ts, qsp = L.att_setpoint(); Qd = interp_quat(ts, qsp, t)
     Qe = quat_error(Q, Qd); qv = np.linalg.norm(Qe[:, 1:], axis=1)
+    # |Omega| (not |Omega~|) for every controller: the native cascade has no Omega_d and the
+    # custom modules' Omega_d is a noisy derivative of the setpoint, so |Omega| is the only
+    # rate measure comparable across the rows (SPEC Sec. 10 allows either)
+    sat = 0.0
     if L.has("quat_att_control_status"):
-        st = L.status(); wd = interp_rows(st["t"], np.column_stack([st[f"omega_d[{i}]"] for i in range(3)]), t)
-        ms = (st["t"] >= t_a) & (st["t"] <= t_b); sat = 100.0 * st["saturated"][ms].mean()
-    else:
-        wd = np.zeros_like(W); sat = 0.0
-    Re = rotmat(Qe); wt = W - np.einsum("nji,nj->ni", Re, wd); wn = np.linalg.norm(wt, axis=1)
+        st = L.status(); ms = (st["t"] >= t_a) & (st["t"] <= t_b); sat = 100.0 * st["saturated"][ms].mean()
+    wt = W; wn = np.linalg.norm(W, axis=1)
     tt, tau = L.torque_nm(); mt = (tt >= t_a) & (tt <= t_b); tt = tt[mt]; tau = tau[mt]
     tp, p = L.position(); P = interp_rows(tp, p, t)
     # commanded trajectory (exact, 50 Hz) from the run's reference CSV, on the sim-time base
