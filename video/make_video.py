@@ -284,11 +284,11 @@ def flight_shot(shot: Shot, meta, first_seen: set):
                 if s.get("hud_altitude") and "alt" in d.files:
                     alt = float(np.interp(t_rel, d["t"], d["alt"]))
                 img.alpha_composite(ov.hud(t_rel if scenario != "s2" else t_rel, f"{sp:g}×" if sp != 1 else "1×", CTRL_DESC[ctrl][0], dist, alt))
-                for pi, png in enumerate(pip_pngs):
+                for pi, png in enumerate(pip_pngs):   # first PiP on top, following ones below
                     card = ov.pip_card(png)
                     # cursor
                     dc = ImageDraw.Draw(card); x = 10 + 60 + int((540 - 70 - 20) * (t_rel - a) / (b - a)); dc.line([x, 30, x, 250], fill=ov.TEXT2, width=1)
-                    img.alpha_composite(card, (W - ov.MARGIN_X - 560, H - ov.MARGIN_Y - 300 - pi * 320))
+                    img.alpha_composite(card, (W - ov.MARGIN_X - 560, H - ov.MARGIN_Y - 300 - (len(pip_pngs) - 1 - pi) * 320))
                 if show_lt and len(images) < int(4 * FPS):
                     img.alpha_composite(ov.lower_third(*CTRL_DESC[ctrl], min(1.0, len(images) / (0.4 * FPS))))
                 images.append(img)

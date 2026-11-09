@@ -10,14 +10,20 @@ shots:
     PX4 controller, identical for all runs. Disturbances are physical torques applied in Gazebo.
 - id: s1_proposed
   text: A zero point six newton metre pulse, half the vehicle's roll budget. The attitude error peaks at 6.8 degrees and is
-    recovered in 0.17 seconds. The torque command is smooth.
+    recovered in 0.18 seconds. The torque command is smooth.
 - id: s1_grid
-  text: Under the same schedule, the native cascade recovers in 0.31 seconds, the PD in 0.41, and the sliding-mode controller
-    in 0.15, but with a torque total variation 22.3 times larger.
+  text: Under the same schedule, the native cascade recovers in 0.33 seconds, the PD in 0.40, and the sliding-mode controller
+    in 0.24, but with a torque total variation 15.7 times larger.
+- id: s2
+  text: Released at 90 degrees of roll, the vehicle is level in 0.84 seconds, losing 14.1 metres of altitude. The gain condition
+    of Theorem 1 holds for this initial set.
+- id: s3
+  text: On a figure-eight with a six-second period, the attitude tracking error stays below 0.537, versus 0.473 for the native
+    cascade.
 - id: s4
   text: A 100 gram payload shifted ten centimetres off-centre is absorbed as a constant torque bias.
 - id: results
-  text: In the hover scenario the sliding-mode controller recovers fastest and the PD controller has the smoothest torque;
-    the proposed controller recovers in 0.17 seconds with a torque total variation of 24.5 newton metres.
+  text: In the hover scenario the proposed controller recovers fastest and the PD controller has the smoothest torque; the
+    proposed controller recovers in 0.18 seconds with a torque total variation of 24.3 newton metres.
 - id: end
   text: Code, logs and the PX4 branch are available at the repository.

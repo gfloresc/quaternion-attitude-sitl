@@ -40,7 +40,7 @@ async def fly(a, info: dict, gz=None, out_dir=None, name=None):
     sel = GAINS["controllers"][a.controller]["MC_ATT_CTRL_SEL"]
     await drone.param.set_param_int("MC_ATT_CTRL_SEL", 0)
     if a.record and gz is not None:
-        gz.follow_config(offset=(-9.0, -6.0, 3.5), tau=0.3)
+        gz.follow_config(offset=(-9.0, -6.0, 1.0), tau=0.15)   # fast rig: the vehicle falls at up to 10 m/s
         gz.start_recording(out_dir, name, cameras=("follow",))
         await sim_sleep(state, 1.0)
     # low thrust while tilting: at 90 deg the thrust is horizontal and would otherwise give
