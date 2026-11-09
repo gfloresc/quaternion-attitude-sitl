@@ -395,7 +395,7 @@ def encode_shot(shot: Shot, draft: bool):
     else:
         cmd += ["-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo"]
     cmd += ["-t", f"{dur:.3f}", "-c:v", "libx264", "-crf", "28" if draft else "18", "-preset", "veryfast" if draft else "slow",
-            "-pix_fmt", "yuv420p", "-af", "apad,aresample=48000", "-c:a", "aac", "-b:a", "192k", "-shortest", str(out)]
+            "-pix_fmt", "yuv420p", "-af", "apad,aresample=48000", "-ac", "2", "-c:a", "aac", "-b:a", "192k", "-shortest", str(out)]
     run(cmd)
     return out, dur
 
