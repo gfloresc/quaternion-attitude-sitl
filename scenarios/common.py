@@ -380,7 +380,7 @@ async def sim_sleep(state: State, seconds: float, poll: float = 0.02, wall_facto
 
 
 async def offboard_takeoff(drone: System, state: State, alt: float, yaw_deg: float | None = None,
-                           settle_s: float = 3.0, timeout: float = 60.0):
+                           settle_s: float = 3.0, timeout: float = 60.0, strict: bool = True):
     """Arm, start offboard with a position setpoint straight above the pad, climb to alt
     [m, positive up] and wait until speed < 0.15 m/s and tilt < 1 deg for settle_s.
     yaw_deg None keeps the current heading (the gz model spawns facing east = NED yaw 90 deg)."""
@@ -408,7 +408,8 @@ async def offboard_takeoff(drone: System, state: State, alt: float, yaw_deg: flo
     while True:
         await asyncio.sleep(0.1)
         err = abs(-state.pos.position.down_m - alt)
-        ok = err < 0.15 and state.speed < 0.15 and state.tilt_deg < 1.5
+        # strict: still air (speed, tilt); non-strict (wind runs): altitude only
+        ok = (err < 0.15 and state.speed < 0.15 and state.tilt_deg < 1.5) if strict else (err < 0.5)
         if ok and t_ok is None:
             t_ok = state.t_sim
         if not ok:

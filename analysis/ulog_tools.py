@@ -146,7 +146,9 @@ def principal_angle(qe):
 
 
 def load_wrench_csv(path):
-    w = np.loadtxt(path, delimiter=",", skiprows=1)
+    w = np.loadtxt(path, delimiter=",", skiprows=1, ndmin=2)
+    if w.size == 0:
+        return np.zeros(0), np.zeros((0, 3))
     return w[:, 0], w[:, 1:4]
 
 

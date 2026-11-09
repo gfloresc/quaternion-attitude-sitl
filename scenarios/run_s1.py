@@ -21,10 +21,10 @@ async def fly(a, gz: GzLink, info: dict, out_dir=None, name=None):
     state = State()
     task = asyncio.ensure_future(state.run(drone))
     await wait_state(state)
-    await offboard_takeoff(drone, state, a.alt, yaw_deg=None, settle_s=4.0)
+    sched = yaml.safe_load(open(a.schedule))
+    await offboard_takeoff(drone, state, a.alt, yaw_deg=None, settle_s=4.0, strict=sched.get("settle_strict", True))
     # hover 3 s clean, then the schedule
     await hold_position(drone, state, 3.0)
-    sched = yaml.safe_load(open(a.schedule))
     if a.record:
         gz.start_recording(out_dir, name)
         await sim_sleep(state, 2.0)

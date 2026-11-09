@@ -23,7 +23,7 @@
     </plugin>
 
     <wind>
-      <linear_velocity>5 2 0</linear_velocity>
+      <linear_velocity>3 1 0</linear_velocity>
     </wind>
     <plugin filename="gz-sim-wind-effects-system" name="gz::sim::systems::WindEffects">
       <force_approximation_scaling_factor>1.0</force_approximation_scaling_factor>

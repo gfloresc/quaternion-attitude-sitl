@@ -45,6 +45,11 @@ def analyze(ctrl, sched, scenario="s1"):
     ulg = ROOT / "logs" / scenario / f"{ctrl}.ulg"
     L = Log(ulg)
     tw, W = load_wrench_csv(ROOT / "logs" / scenario / f"{ctrl}_wrench.csv")
+    if len(tw) == 0:  # no applied wrench (wind run): window starts at the schedule activation time of the run json
+        info = json.load(open(ROOT / "logs" / scenario / f"{ctrl}_run.json"))
+        if "error" in info:
+            raise RuntimeError(f"failed run: {info['error']}")
+        tw = np.array([info["t_sim_schedule_approx"]]); W = np.zeros((1, 3))
     t_on = tw[0]
     T = float(sched.get("duration", 20.0))
     t_off = t_on + T
