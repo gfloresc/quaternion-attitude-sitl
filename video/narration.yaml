@@ -1,0 +1,23 @@
+voice: en_US-ryan-high
+shots:
+- id: title
+  text: 'Fast without chattering: a Lipschitz quaternion attitude controller, validated in PX4 software-in-the-loop.'
+- id: formula
+  text: The control torque is a static, Lipschitz-continuous feedback of the quaternion and rate errors. No observer, no integrator,
+    no switching. The theorem gives semi-global exponential stability with explicit gain conditions.
+- id: setup
+  text: We replace the PX4 attitude and rate loops by one module in the x500 quadrotor. The outer position loop is the standard
+    PX4 controller, identical for all runs. Disturbances are physical torques applied in Gazebo.
+- id: s1_proposed
+  text: A zero point six newton metre pulse, half the vehicle's roll budget. The attitude error peaks at 6.8 degrees and is
+    recovered in 0.17 seconds. The torque command is smooth.
+- id: s1_grid
+  text: Under the same schedule, the native cascade recovers in 0.31 seconds, the PD in 0.41, and the sliding-mode controller
+    in 0.15, but with a torque total variation 22.3 times larger.
+- id: s4
+  text: A 100 gram payload shifted ten centimetres off-centre is absorbed as a constant torque bias.
+- id: results
+  text: In the hover scenario the sliding-mode controller recovers fastest and the PD controller has the smoothest torque;
+    the proposed controller recovers in 0.17 seconds with a torque total variation of 24.5 newton metres.
+- id: end
+  text: Code, logs and the PX4 branch are available at the repository.

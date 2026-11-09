@@ -177,12 +177,15 @@ def card_shot(shot: Shot, meta):
 def formula_png(highlight: int | None, out: Path):
     """Eq. (43) with one term highlighted in navy (LaTeX via matplotlib)."""
     import figstyle  # noqa: F401
+    import matplotlib as mpl
     import matplotlib.pyplot as plt
+    if "xcolor" not in mpl.rcParams["text.latex.preamble"]:
+        mpl.rcParams["text.latex.preamble"] += r"\usepackage{xcolor}"
     terms = [r"\Omega\times J\Omega - J\hat{\Omega}R_e^{\!\top}\Omega_d + J R_e^{\!\top}\dot\Omega_d",
              r"- k_1\,\mathrm{diag}(|\tilde\Omega|)\,q_e", r"- \kappa\,\tilde\Omega\sqrt{1-q_{0e}}", r"- k_3\,q_e", r"- k_4\,\tilde\Omega"]
     parts = []
     for i, t in enumerate(terms):
-        parts.append(rf"\color[rgb]{{0.043,0.239,0.569}}{{{t}}}" if i == highlight else rf"\color[rgb]{{0.2,0.2,0.2}}{{{t}}}")
+        parts.append(rf"{{\color[rgb]{{0.043,0.239,0.569}} {t}}}" if i == highlight else rf"{{\color[rgb]{{0.2,0.2,0.2}} {t}}}")
     tex = r"$\tau = " + " ".join(parts) + "$"
     fig = plt.figure(figsize=(14, 1.6), dpi=300)
     fig.text(0.5, 0.5, tex, ha="center", va="center", fontsize=26)

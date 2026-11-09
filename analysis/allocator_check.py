@@ -53,12 +53,20 @@ def main():
         tw = L.t("vehicle_angular_velocity", field="timestamp_sample"); w = L.vec("vehicle_angular_velocity", "xyz"); wd = L.vec("vehicle_angular_velocity", "xyz_derivative")
         mw = (tw > ts[0] + 5) & (tw < ts[-1] - 5)
         tau_meas = (wd[mw] @ J_X500.T) + np.cross(w[mw], w[mw] @ J_X500.T)
+        # subtract the external disturbance torque applied by the gz plugin (S1/S4 logs), if any
+        wcsv = Path(a.ulg).with_name(Path(a.ulg).stem + "_wrench.csv")
+        if wcsv.exists():
+            from ulog_tools import load_wrench_csv
+            twr, Wd = load_wrench_csv(wcsv)
+            D = interp_rows(twr, Wd, tw[mw]); D[(tw[mw] < twr[0]) | (tw[mw] > twr[-1])] = 0.0
+            tau_meas = tau_meas - D
+            print(f"subtracted the applied disturbance torque ({wcsv.name})")
         tc = interp_rows(ts, tau_cmd, tw[mw])
         res = {}
         for i, ax in enumerate(["roll", "pitch", "yaw"]):
             # first-order lag fit: tau_meas = g * lag(tau_cmd) ; scan lag time constants
             best = None
-            for T in [0.0, 0.01, 0.02, 0.03, 0.05, 0.08]:
+            for T in [0.0, 0.01, 0.02, 0.03, 0.05, 0.08, 0.12, 0.16, 0.2]:
                 y = tc[:, i].copy()
                 if T > 0:
                     dt = np.median(np.diff(tw[mw])); a_ = dt / (T + dt); f = np.zeros_like(y); acc = 0.0
