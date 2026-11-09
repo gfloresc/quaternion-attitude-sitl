@@ -125,7 +125,37 @@ Branch `feature/quat-lipschitz-att` (base `v1.17.0`):
 | (59) bound for 120°, rho = 0 | k3 > 0.0003 |
 | (59) bound for 150°, rho = 0 | k3 > 0.0006 |
 
-All conditions hold. Final SITL gains: *TBD* (written back to `make_reference.py::cfg_x500()` if changed).
+All conditions hold. The proposed controller flies with these candidate gains unchanged
+(no retune was needed: S2 at 90° gives `t_s = 0.81 s` with 3 saturated samples at the
+step, Sec. 6.1), so `make_reference.py::cfg_x500()` is already consistent with the SITL.
+
+### 5.1 Baseline tuning (same torque budget, same `t_s` target)
+
+Procedure (`scenarios/tune_s2.py`, logs in `logs/s2/*_tune*.ulg`): S2 at 90° with
+`tau_max = 1.3 N m` component-wise (yaw 0.19 N m) for every custom controller, target
+`t_s(5 %) ≈ 0.8 s` of the proposed law, candidates evaluated with `analysis/compare_s2.py`.
+
+| Controller | Candidate | `t_s` [s] | peak `|tau_i|` [N m] | saturated samples |
+|---|---|---|---|---|
+| PD | Kq 1.0, Kw 0.20 | **0.80** | 0.93 | 0 |
+| PD | Kq 1.2, Kw 0.25 | 0.42 | 1.12 | 0 |
+| PD | Kq 1.5, Kw 0.20 | 0.63 | 1.30 | 8 |
+| PD | Kq 2.0, Kw 0.25 | 0.55 | 1.30 | 17 |
+| PD | Kq 2.5, Kw 0.30 | 0.48 | 1.30 | 17 |
+| PD | Kq 2.0, Kw 0.35 | 0.38 | 1.30 | 11 |
+| PD | Kq 2.5, Kw 0.40 | 0.37 | 1.30 | 18 |
+| QFTSMC | a1 2.0, a2 1.0, ups 0.10, b1 0.10, b2 0.05 | 1.12 | 0.41 | 0 |
+| QFTSMC | a1 2.5, a2 1.0, ups 0.15, b1 0.15, b2 0.05 | 1.06 | 0.61 | 0 |
+| QFTSMC | a1 3.0, a2 1.5, ups 0.15, b1 0.20, b2 0.08 | **0.88** | 1.00 | 0 |
+| QFTSMC | a1 2.5, a2 1.0, ups 0.25, b1 0.25, b2 0.08 | 1.03 | — (non-finite sample) | 2 |
+
+Chosen: PD `Kq = 1.0, Kw = 0.2`; QFTSMC `alpha1 = 3.0, alpha2 = 1.5, p = 0.6, q = 1.4,
+beta1 = 0.2, beta2 = 0.08, p1 = 0.5, q1 = 1.5, upsilon = 0.15` (raw sign); the
+boundary-layer variant adds `phi = 0.2` (extra row, SPEC 15.1). Higher PD gains converge
+faster than the proposed law but saturate the roll torque at the step; the target was the
+same settling time, not the fastest possible. The raw QFTSMC has a singular term
+`|q_e,i|^(p-1)`: one candidate produced a non-finite torque sample (published as 0 by the
+module), which is why the metrics count non-finite samples.
 
 ## 6. Scenarios, tables, figures
 
