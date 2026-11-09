@@ -18,8 +18,8 @@ ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "analysis" / "out"
 
 
-def load(ctrl):
-    f = OUT / f"s1_{ctrl}.npz"
+def load(ctrl, scenario="s1"):
+    f = OUT / f"{scenario}_{ctrl}.npz"
     return np.load(f) if f.exists() else None
 
 
@@ -27,9 +27,10 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default=str(ROOT / "analysis" / "figures"))
     ap.add_argument("--controllers", nargs="+", default=["lipschitz", "native", "pd", "ftsmc"])
+    ap.add_argument("--scenario", default="s1", choices=["s1", "s4"])
     a = ap.parse_args()
     out = Path(a.out); out.mkdir(parents=True, exist_ok=True)
-    data = {c: load(c) for c in a.controllers}
+    data = {c: load(c, a.scenario) for c in a.controllers}
     data = {c: d for c, d in data.items() if d is not None}
 
     fig, ax = plt.subplots(2, 2, figsize=(fs.COL2, 3.9))
@@ -49,7 +50,9 @@ def main():
             x.set_xlabel(r"$t$ [s]")
     ax[0, 0].legend(loc="upper right"); ax[1, 1].legend(loc="upper right", ncol=3)
     fig.tight_layout(pad=0.3)
-    fig.savefig(out / "fig_s1_hover.pdf"); plt.close(fig)
+    fig.savefig(out / f"fig_{a.scenario}_hover.pdf"); plt.close(fig)
+    if a.scenario != "s1":
+        print("wrote", out / f"fig_{a.scenario}_hover.pdf"); return
 
     # torque zoom around the pulse train (last group), components, one panel per controller
     t_zoom = (14.8, 16.3)

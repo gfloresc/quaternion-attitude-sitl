@@ -34,6 +34,7 @@
     <magnetic_field>6e-06 2.3e-05 -4.2e-05</magnetic_field>
     <atmosphere type="adiabatic"/>
     <scene>
+      <sky></sky>
       <grid>false</grid>
       <ambient>0.4 0.4 0.4 1</ambient>
       <background>0.7 0.7 0.7 1</background>
@@ -146,5 +147,71 @@
       <time_constant>0.7</time_constant>
     </plugin>
   
+  
+    <!-- Visual references for the video: landing pad, 1 m grid lines, scale posts (static, no collision) -->
+    <model name="landing_pad"><static>true</static><pose>0 0 0.005 0 0 0</pose>
+      <link name="link"><visual name="disk"><geometry><cylinder><radius>1.0</radius><length>0.01</length></cylinder></geometry>
+        <material><ambient>0.15 0.15 0.17 1</ambient><diffuse>0.15 0.15 0.17 1</diffuse></material></visual>
+        <visual name="ring"><pose>0 0 0.001 0 0 0</pose><geometry><cylinder><radius>0.75</radius><length>0.01</length></cylinder></geometry>
+        <material><ambient>0.85 0.86 0.88 1</ambient><diffuse>0.85 0.86 0.88 1</diffuse></material></visual>
+        <visual name="h1"><pose>-0.25 0 0.002 0 0 0</pose><geometry><box><size>0.1 0.7 0.01</size></box></geometry>
+        <material><ambient>0.04 0.24 0.57 1</ambient><diffuse>0.04 0.24 0.57 1</diffuse></material></visual>
+        <visual name="h2"><pose>0.25 0 0.002 0 0 0</pose><geometry><box><size>0.1 0.7 0.01</size></box></geometry>
+        <material><ambient>0.04 0.24 0.57 1</ambient><diffuse>0.04 0.24 0.57 1</diffuse></material></visual>
+        <visual name="h3"><pose>0 0 0.002 0 0 0</pose><geometry><box><size>0.4 0.1 0.01</size></box></geometry>
+        <material><ambient>0.04 0.24 0.57 1</ambient><diffuse>0.04 0.24 0.57 1</diffuse></material></visual>
+      </link></model>
+
+    <model name="grid"><static>true</static><link name="link">
+      <visual name="gx0"><pose>-10 0 0.001 0 0 0</pose><geometry><box><size>0.03 20 0.002</size></box></geometry><material><ambient>0.55 0.56 0.58 1</ambient><diffuse>0.55 0.56 0.58 1</diffuse></material></visual>
+      <visual name="gy0"><pose>0 -10 0.001 0 0 0</pose><geometry><box><size>20 0.03 0.002</size></box></geometry><material><ambient>0.55 0.56 0.58 1</ambient><diffuse>0.55 0.56 0.58 1</diffuse></material></visual>
+      <visual name="gx1"><pose>-9 0 0.001 0 0 0</pose><geometry><box><size>0.03 20 0.002</size></box></geometry><material><ambient>0.55 0.56 0.58 1</ambient><diffuse>0.55 0.56 0.58 1</diffuse></material></visual>
+      <visual name="gy1"><pose>0 -9 0.001 0 0 0</pose><geometry><box><size>20 0.03 0.002</size></box></geometry><material><ambient>0.55 0.56 0.58 1</ambient><diffuse>0.55 0.56 0.58 1</diffuse></material></visual>
+      <visual name="gx2"><pose>-8 0 0.001 0 0 0</pose><geometry><box><size>0.03 20 0.002</size></box></geometry><material><ambient>0.55 0.56 0.58 1</ambient><diffuse>0.55 0.56 0.58 1</diffuse></material></visual>
+      <visual name="gy2"><pose>0 -8 0.001 0 0 0</pose><geometry><box><size>20 0.03 0.002</size></box></geometry><material><ambient>0.55 0.56 0.58 1</ambient><diffuse>0.55 0.56 0.58 1</diffuse></material></visual>
+      <visual name="gx3"><pose>-7 0 0.001 0 0 0</pose><geometry><box><size>0.03 20 0.002</size></box></geometry><material><ambient>0.55 0.56 0.58 1</ambient><diffuse>0.55 0.56 0.58 1</diffuse></material></visual>
+      <visual name="gy3"><pose>0 -7 0.001 0 0 0</pose><geometry><box><size>20 0.03 0.002</size></box></geometry><material><ambient>0.55 0.56 0.58 1</ambient><diffuse>0.55 0.56 0.58 1</diffuse></material></visual>
+      <visual name="gx4"><pose>-6 0 0.001 0 0 0</pose><geometry><box><size>0.03 20 0.002</size></box></geometry><material><ambient>0.55 0.56 0.58 1</ambient><diffuse>0.55 0.56 0.58 1</diffuse></material></visual>
+      <visual name="gy4"><pose>0 -6 0.001 0 0 0</pose><geometry><box><size>20 0.03 0.002</size></box></geometry><material><ambient>0.55 0.56 0.58 1</ambient><diffuse>0.55 0.56 0.58 1</diffuse></material></visual>
+      <visual name="gx5"><pose>-5 0 0.001 0 0 0</pose><geometry><box><size>0.03 20 0.002</size></box></geometry><material><ambient>0.55 0.56 0.58 1</ambient><diffuse>0.55 0.56 0.58 1</diffuse></material></visual>
+      <visual name="gy5"><pose>0 -5 0.001 0 0 0</pose><geometry><box><size>20 0.03 0.002</size></box></geometry><material><ambient>0.55 0.56 0.58 1</ambient><diffuse>0.55 0.56 0.58 1</diffuse></material></visual>
+      <visual name="gx6"><pose>-4 0 0.001 0 0 0</pose><geometry><box><size>0.03 20 0.002</size></box></geometry><material><ambient>0.55 0.56 0.58 1</ambient><diffuse>0.55 0.56 0.58 1</diffuse></material></visual>
+      <visual name="gy6"><pose>0 -4 0.001 0 0 0</pose><geometry><box><size>20 0.03 0.002</size></box></geometry><material><ambient>0.55 0.56 0.58 1</ambient><diffuse>0.55 0.56 0.58 1</diffuse></material></visual>
+      <visual name="gx7"><pose>-3 0 0.001 0 0 0</pose><geometry><box><size>0.03 20 0.002</size></box></geometry><material><ambient>0.55 0.56 0.58 1</ambient><diffuse>0.55 0.56 0.58 1</diffuse></material></visual>
+      <visual name="gy7"><pose>0 -3 0.001 0 0 0</pose><geometry><box><size>20 0.03 0.002</size></box></geometry><material><ambient>0.55 0.56 0.58 1</ambient><diffuse>0.55 0.56 0.58 1</diffuse></material></visual>
+      <visual name="gx8"><pose>-2 0 0.001 0 0 0</pose><geometry><box><size>0.03 20 0.002</size></box></geometry><material><ambient>0.55 0.56 0.58 1</ambient><diffuse>0.55 0.56 0.58 1</diffuse></material></visual>
+      <visual name="gy8"><pose>0 -2 0.001 0 0 0</pose><geometry><box><size>20 0.03 0.002</size></box></geometry><material><ambient>0.55 0.56 0.58 1</ambient><diffuse>0.55 0.56 0.58 1</diffuse></material></visual>
+      <visual name="gx9"><pose>-1 0 0.001 0 0 0</pose><geometry><box><size>0.03 20 0.002</size></box></geometry><material><ambient>0.55 0.56 0.58 1</ambient><diffuse>0.55 0.56 0.58 1</diffuse></material></visual>
+      <visual name="gy9"><pose>0 -1 0.001 0 0 0</pose><geometry><box><size>20 0.03 0.002</size></box></geometry><material><ambient>0.55 0.56 0.58 1</ambient><diffuse>0.55 0.56 0.58 1</diffuse></material></visual>
+      <visual name="gx10"><pose>0 0 0.001 0 0 0</pose><geometry><box><size>0.03 20 0.002</size></box></geometry><material><ambient>0.55 0.56 0.58 1</ambient><diffuse>0.55 0.56 0.58 1</diffuse></material></visual>
+      <visual name="gy10"><pose>0 0 0.001 0 0 0</pose><geometry><box><size>20 0.03 0.002</size></box></geometry><material><ambient>0.55 0.56 0.58 1</ambient><diffuse>0.55 0.56 0.58 1</diffuse></material></visual>
+      <visual name="gx11"><pose>1 0 0.001 0 0 0</pose><geometry><box><size>0.03 20 0.002</size></box></geometry><material><ambient>0.55 0.56 0.58 1</ambient><diffuse>0.55 0.56 0.58 1</diffuse></material></visual>
+      <visual name="gy11"><pose>0 1 0.001 0 0 0</pose><geometry><box><size>20 0.03 0.002</size></box></geometry><material><ambient>0.55 0.56 0.58 1</ambient><diffuse>0.55 0.56 0.58 1</diffuse></material></visual>
+      <visual name="gx12"><pose>2 0 0.001 0 0 0</pose><geometry><box><size>0.03 20 0.002</size></box></geometry><material><ambient>0.55 0.56 0.58 1</ambient><diffuse>0.55 0.56 0.58 1</diffuse></material></visual>
+      <visual name="gy12"><pose>0 2 0.001 0 0 0</pose><geometry><box><size>20 0.03 0.002</size></box></geometry><material><ambient>0.55 0.56 0.58 1</ambient><diffuse>0.55 0.56 0.58 1</diffuse></material></visual>
+      <visual name="gx13"><pose>3 0 0.001 0 0 0</pose><geometry><box><size>0.03 20 0.002</size></box></geometry><material><ambient>0.55 0.56 0.58 1</ambient><diffuse>0.55 0.56 0.58 1</diffuse></material></visual>
+      <visual name="gy13"><pose>0 3 0.001 0 0 0</pose><geometry><box><size>20 0.03 0.002</size></box></geometry><material><ambient>0.55 0.56 0.58 1</ambient><diffuse>0.55 0.56 0.58 1</diffuse></material></visual>
+      <visual name="gx14"><pose>4 0 0.001 0 0 0</pose><geometry><box><size>0.03 20 0.002</size></box></geometry><material><ambient>0.55 0.56 0.58 1</ambient><diffuse>0.55 0.56 0.58 1</diffuse></material></visual>
+      <visual name="gy14"><pose>0 4 0.001 0 0 0</pose><geometry><box><size>20 0.03 0.002</size></box></geometry><material><ambient>0.55 0.56 0.58 1</ambient><diffuse>0.55 0.56 0.58 1</diffuse></material></visual>
+      <visual name="gx15"><pose>5 0 0.001 0 0 0</pose><geometry><box><size>0.03 20 0.002</size></box></geometry><material><ambient>0.55 0.56 0.58 1</ambient><diffuse>0.55 0.56 0.58 1</diffuse></material></visual>
+      <visual name="gy15"><pose>0 5 0.001 0 0 0</pose><geometry><box><size>20 0.03 0.002</size></box></geometry><material><ambient>0.55 0.56 0.58 1</ambient><diffuse>0.55 0.56 0.58 1</diffuse></material></visual>
+      <visual name="gx16"><pose>6 0 0.001 0 0 0</pose><geometry><box><size>0.03 20 0.002</size></box></geometry><material><ambient>0.55 0.56 0.58 1</ambient><diffuse>0.55 0.56 0.58 1</diffuse></material></visual>
+      <visual name="gy16"><pose>0 6 0.001 0 0 0</pose><geometry><box><size>20 0.03 0.002</size></box></geometry><material><ambient>0.55 0.56 0.58 1</ambient><diffuse>0.55 0.56 0.58 1</diffuse></material></visual>
+      <visual name="gx17"><pose>7 0 0.001 0 0 0</pose><geometry><box><size>0.03 20 0.002</size></box></geometry><material><ambient>0.55 0.56 0.58 1</ambient><diffuse>0.55 0.56 0.58 1</diffuse></material></visual>
+      <visual name="gy17"><pose>0 7 0.001 0 0 0</pose><geometry><box><size>20 0.03 0.002</size></box></geometry><material><ambient>0.55 0.56 0.58 1</ambient><diffuse>0.55 0.56 0.58 1</diffuse></material></visual>
+      <visual name="gx18"><pose>8 0 0.001 0 0 0</pose><geometry><box><size>0.03 20 0.002</size></box></geometry><material><ambient>0.55 0.56 0.58 1</ambient><diffuse>0.55 0.56 0.58 1</diffuse></material></visual>
+      <visual name="gy18"><pose>0 8 0.001 0 0 0</pose><geometry><box><size>20 0.03 0.002</size></box></geometry><material><ambient>0.55 0.56 0.58 1</ambient><diffuse>0.55 0.56 0.58 1</diffuse></material></visual>
+      <visual name="gx19"><pose>9 0 0.001 0 0 0</pose><geometry><box><size>0.03 20 0.002</size></box></geometry><material><ambient>0.55 0.56 0.58 1</ambient><diffuse>0.55 0.56 0.58 1</diffuse></material></visual>
+      <visual name="gy19"><pose>0 9 0.001 0 0 0</pose><geometry><box><size>20 0.03 0.002</size></box></geometry><material><ambient>0.55 0.56 0.58 1</ambient><diffuse>0.55 0.56 0.58 1</diffuse></material></visual>
+      <visual name="gx20"><pose>10 0 0.001 0 0 0</pose><geometry><box><size>0.03 20 0.002</size></box></geometry><material><ambient>0.55 0.56 0.58 1</ambient><diffuse>0.55 0.56 0.58 1</diffuse></material></visual>
+      <visual name="gy20"><pose>0 10 0.001 0 0 0</pose><geometry><box><size>20 0.03 0.002</size></box></geometry><material><ambient>0.55 0.56 0.58 1</ambient><diffuse>0.55 0.56 0.58 1</diffuse></material></visual>
+    </link></model>
+
+    <model name="posts"><static>true</static><link name="link">
+      <visual name="p0"><pose>6 6 0.5 0 0 0</pose><geometry><cylinder><radius>0.04</radius><length>1.0</length></cylinder></geometry><material><ambient>0.3 0.3 0.32 1</ambient><diffuse>0.3 0.3 0.32 1</diffuse></material></visual>
+      <visual name="p1"><pose>-6 6 0.5 0 0 0</pose><geometry><cylinder><radius>0.04</radius><length>1.0</length></cylinder></geometry><material><ambient>0.3 0.3 0.32 1</ambient><diffuse>0.3 0.3 0.32 1</diffuse></material></visual>
+      <visual name="p2"><pose>6 -6 0.5 0 0 0</pose><geometry><cylinder><radius>0.04</radius><length>1.0</length></cylinder></geometry><material><ambient>0.3 0.3 0.32 1</ambient><diffuse>0.3 0.3 0.32 1</diffuse></material></visual>
+      <visual name="p3"><pose>-6 -6 0.5 0 0 0</pose><geometry><cylinder><radius>0.04</radius><length>1.0</length></cylinder></geometry><material><ambient>0.3 0.3 0.32 1</ambient><diffuse>0.3 0.3 0.32 1</diffuse></material></visual>
+    </link></model>
   </world>
 </sdf>

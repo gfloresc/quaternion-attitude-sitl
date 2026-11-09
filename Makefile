@@ -28,11 +28,14 @@ matrix:
 ## Metrics (JSON + LaTeX tables) and figures (PDF, paper style)
 analysis:
 	python3 analysis/analyze_s1.py
+	python3 analysis/analyze_s1.py --scenario s4
 	python3 analysis/analyze_s2.py
 	python3 analysis/analyze_s3.py
 	python3 analysis/figures_s1.py
+	python3 analysis/figures_s1.py --scenario s4
 	python3 analysis/figures_s2.py
 	python3 analysis/figures_s3.py
+	python3 analysis/report_tables.py
 
 ## Video (see video/README.md)
 video:
