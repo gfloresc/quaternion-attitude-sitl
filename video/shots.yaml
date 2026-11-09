@@ -51,7 +51,7 @@ shots:
     kind: grid
     scenario: s1
     controllers: [lipschitz, native, pd, ftsmc]
-    window: [8.5, 16.5]
+    window: [8.5, 17.5]
     slowmo: {window: [14.9, 15.6], speed: 0.25}
     pip: ["qe"]
   - id: ch4
@@ -81,13 +81,13 @@ shots:
     controller: lipschitz_ff1     # the recommended setting on a position-loop reference (report.md dev. 15)
     period: 6
     yawhold: true                 # yaw held: the clean tilt-tracking comparison (dev. 13)
-    window: [0.0, 12.0]
+    window: [0.0, 18.0]
     pip: ["qe4"]
   - id: s4
     kind: flight
     scenario: s4
     controller: lipschitz
-    window: [1.0, 9.0]
+    window: [1.0, 14.0]
     pip: ["qe", "tau"]
     optional: true
   - id: results
