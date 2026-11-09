@@ -1,0 +1,10 @@
+# Text of the title and end cards (video/STYLE.md Sec. 2).
+title_lines:
+  - "Fast Without Chattering: Lipschitz Quaternion Feedback"
+  - "for Exponential Attitude Regulation and Tracking"
+authors: "Gerardo Flores, J. Torres"
+affiliations: "RAPTOR Lab, Texas A&M International University"   # verify
+chip: "PX4 SITL validation · Gazebo Harmonic · x500"
+repo: "github.com/gfloresc/quaternion-attitude-sitl"
+paper: "G. Flores, J. Torres, Fast Without Chattering: Lipschitz Quaternion Feedback\nfor Exponential Attitude Regulation and Tracking Under Disturbances (under review)"
+contact: "gerardo.flores@example.edu   (PLACEHOLDER: institutional e-mail)"
