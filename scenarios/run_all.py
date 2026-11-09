@@ -51,7 +51,7 @@ def main():
                 jobs.append((py + [str(ROOT / "scenarios/run_s3.py"), "--controller", c, "--period", str(per)] + rec, ROOT / f"logs/s3/{c}_T{per}.ulg"))
             if "lipschitz" in a.controllers:  # proposed without dOmega_d feedforward (SPEC S3: report both)
                 jobs.append((py + [str(ROOT / "scenarios/run_s3.py"), "--controller", "lipschitz_ff1", "--period", str(per)] + rec, ROOT / f"logs/s3/lipschitz_ff1_T{per}.ulg"))
-            for c in a.controllers:  # yaw held: isolates the tilt tracking from the yaw-authority limit
+            for c in a.controllers + (["lipschitz_ff1"] if "lipschitz" in a.controllers else []):  # yaw held: isolates the tilt tracking from the yaw-authority limit
                 jobs.append((py + [str(ROOT / "scenarios/run_s3.py"), "--controller", c, "--period", str(per), "--yaw-mode", "hold"] + rec, ROOT / f"logs/s3/{c}_T{per}_yawhold.ulg"))
     if "wind" in a.scenarios:
         for c in a.controllers + (["lipschitz_ff1"] if "lipschitz" in a.controllers else []):

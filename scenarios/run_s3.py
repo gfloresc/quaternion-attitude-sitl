@@ -30,9 +30,18 @@ def lemniscate(tau, A, B, T):
     return p, v, a
 
 
+# Outer-loop (position) gains for S3, identical for every controller: the stock x500 position
+# loop (MPC_XY_P 0.95, MPC_XY_VEL_P_ACC 1.8) has a bandwidth below the 1 rad/s of the 6 s
+# figure-eight and lags it by >1 m whatever the attitude loop does; this set tracks the
+# figure closely enough that the attitude loops are actually exercised (SPEC Sec. 8:
+# "standard PX4 position controller", same for all).  Documented in report.md.
+OUTER_GAINS = {"MPC_XY_P": 1.6, "MPC_XY_VEL_P_ACC": 3.5, "MPC_XY_VEL_I_ACC": 0.8, "MPC_XY_VEL_D_ACC": 0.3,
+               "MPC_ACC_HOR": 8.0, "MPC_ACC_HOR_MAX": 10.0, "MPC_XY_VEL_MAX": 10.0, "MPC_TILTMAX_AIR": 45.0}
+
+
 async def fly(a, info, gz=None, out_dir=None, name=None):
     drone = await connect()
-    await apply_controller(drone, a.controller)
+    await apply_controller(drone, a.controller, OUTER_GAINS if a.outer_gains else None)
     state = State(); task = asyncio.ensure_future(state.run(drone)); await wait_state(state)
     await offboard_takeoff(drone, state, a.alt, yaw_deg=None, settle_s=4.0)
     p0 = state.pos.position
@@ -103,6 +112,7 @@ def main():
     ap.add_argument("--laps", type=int, default=3)
     ap.add_argument("--alt", type=float, default=5.0)
     ap.add_argument("--yaw-rate", type=float, default=60.0, help="rate limit of the yaw reference [deg/s] (heading mode)")
+    ap.add_argument("--no-outer-gains", dest="outer_gains", action="store_false", help="keep the stock x500 position-loop gains")
     ap.add_argument("--yaw-mode", default="heading", choices=["heading", "hold"], help="yaw along the velocity heading (rate-limited) or held constant")
     ap.add_argument("--world", default="quat_att")
     ap.add_argument("--tag", default="")
@@ -113,8 +123,8 @@ def main():
         a.world += "_follow"
     name = f"{a.controller}_T{int(round(a.period))}" + ("_yawhold" if a.yaw_mode == "hold" else "") + (f"_{a.tag}" if a.tag else "")
     out = ROOT / "logs" / "s3"; out.mkdir(parents=True, exist_ok=True)
-    sim = SimSession(world=a.world, headless=not a.gui, boot_params=controller_params(a.controller))
-    info = {"scenario": "s3", "controller": a.controller, "period": a.period, "laps": a.laps, "alt": a.alt, "size_m": [4.0, 2.0], "yaw_rate_limit_deg_s": a.yaw_rate, "yaw_mode": a.yaw_mode}
+    sim = SimSession(world=a.world, headless=not a.gui, boot_params=controller_params(a.controller, OUTER_GAINS if a.outer_gains else None))
+    info = {"scenario": "s3", "controller": a.controller, "period": a.period, "laps": a.laps, "alt": a.alt, "size_m": [4.0, 2.0], "yaw_rate_limit_deg_s": a.yaw_rate, "yaw_mode": a.yaw_mode, "outer_gains": OUTER_GAINS if a.outer_gains else {}}
     sim.start(out / f"{name}_sim")
     gz = None
     if a.record:
