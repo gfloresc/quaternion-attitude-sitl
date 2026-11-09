@@ -208,10 +208,12 @@ def formula_shot(shot: Shot, meta):
             idx = 0 if t < t_hl0 else min(5, 1 + int((t - t_hl0) // per))
             img = base.copy()
             f = Image.open(pngs[idx]).convert("RGBA"); f.thumbnail((1700, 300))
-            img.alpha_composite(f, ((W - f.width) // 2, 330))
+            # formula on a translucent band in the lower third (the vehicle sits mid-frame)
+            band = Image.new("RGBA", (W, 260), (247, 248, 250, 215)); img.alpha_composite(band, (0, 760))
+            img.alpha_composite(f, ((W - f.width) // 2, 790))
             if idx > 0:
                 d = ImageDraw.Draw(img); lab = labels[idx - 1]; fnt = ov.font(30, 600)
-                d.text(((W - ov.text_width(d, lab, fnt)) / 2, 660), lab, font=fnt, fill=ov.NAVY)
+                d.text(((W - ov.text_width(d, lab, fnt)) / 2, 960), lab, font=fnt, fill=ov.NAVY)
             yield img
     write_frames(shot, frames())
 
@@ -492,7 +494,7 @@ def main():
          "-c:v", "libx264", "-crf", "18", "-preset", "slow", "-pix_fmt", "yuv420p", "-c:a", "copy", str(OUT / "paper_video_subtitled.mp4")])
     contact_sheet(shots, OUT / "contact_sheet.png")
     total = sum(durs) - 0.4 * (len(durs) - 1)
-    print(f"total duration {total/60:.0f}:{total%60:04.1f}  -> {OUT/'paper_video.mp4'}")
+    print(f"total duration {int(total//60)}:{total%60:04.1f}  -> {OUT/'paper_video.mp4'}")
 
 
 if __name__ == "__main__":
