@@ -1,0 +1,34 @@
+# Disturbance schedule for S1 (hover under torque disturbances), SPEC Sec. 7.
+#
+# Scaled from the paper's profile (reference/controller_torres.py::dist): a constant
+# bias plus pairs of opposite rectangular pulses, then a persistent train.
+#   roll/pitch amplitudes x 0.0375  (paper 16 N m -> 0.6 N m, ~50 % of the x500 roll
+#                                    budget at hover, see report.md Sec. 3.1)
+#   yaw amplitudes       x 0.01     (paper 10 N m -> 0.10 N m, ~50 % of the yaw budget
+#                                    at hover, 0.19 N m; the paper's 0.0375 scaling would
+#                                    saturate yaw for every controller)
+#   bias                 x 0.075    (paper [0.4,-0.3,0.2] -> [0.03,-0.0225,0.015])
+# Pulse durations are the paper's (40-50 ms, 30 ms in the train); pairs are spaced 3 s
+# instead of ~1 s because the x500 settles in ~1 s with the Sec. 6 gains.
+# Torques in N m, PX4 body frame FRD (x forward, y right, z down). Times in seconds
+# relative to the activation of the schedule (hover established).
+# The same file is used for every controller and every S1 run.
+bias: [0.03, -0.0225, 0.015]
+pulses:
+  - {start: 3.00, duration: 0.04, torque: [ 0.375, -0.300,  0.070]}
+  - {start: 3.07, duration: 0.04, torque: [-0.375,  0.300, -0.070]}
+  - {start: 6.00, duration: 0.05, torque: [-0.450,  0.3375, -0.080]}
+  - {start: 6.08, duration: 0.05, torque: [ 0.450, -0.3375,  0.080]}
+  - {start: 9.00, duration: 0.05, torque: [ 0.525, -0.375,  0.090]}
+  - {start: 9.08, duration: 0.05, torque: [-0.525,  0.375, -0.090]}
+  - {start: 12.00, duration: 0.05, torque: [-0.4125, -0.375,  0.090]}
+  - {start: 12.08, duration: 0.05, torque: [ 0.4125,  0.375, -0.090]}
+  # persistent train (largest pulses, 0.6 N m roll)
+  - {start: 15.00, duration: 0.03, torque: [ 0.600, -0.450,  0.100]}
+  - {start: 15.06, duration: 0.03, torque: [-0.600,  0.450, -0.100]}
+  - {start: 15.12, duration: 0.03, torque: [ 0.600, -0.450,  0.100]}
+  - {start: 15.18, duration: 0.03, torque: [-0.600,  0.450, -0.100]}
+  - {start: 15.24, duration: 0.03, torque: [ 0.600, -0.450,  0.100]}
+  - {start: 15.30, duration: 0.03, torque: [-0.600,  0.450, -0.100]}
+# total duration of the S1 record after activation
+duration: 20.0
