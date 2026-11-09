@@ -418,7 +418,26 @@ bound `k3 > 0.02–0.2` depending on ρ, far below k3 = 2.
     over 20 s of hover). All attitude errors in the tables are the controller's error vs its
     setpoint (estimated attitude), as in flight; the position loop absorbs the bias. The
     hover "settled" check of the runners therefore uses a 5° tilt bound.
-13. **Disturbance yaw scaling.** The paper's pulse vectors scaled by 0.0375 would give
+13. **S3 yaw reference.** "Yaw following the velocity heading" on a 4 m × 2 m lemniscate with
+    a 6 s period requires ≈120°/s of yaw on average and >300°/s at the loop ends; with
+    0.19 N m of yaw authority (yaw acceleration ≈ 4.8 rad/s²) no controller, the native one
+    included, can follow it (first attempt: 1 s of yaw lag and 50–110° attitude errors for all
+    four). The yaw reference is therefore rate-limited to 60°/s (identical for all controllers,
+    part of the reference), and a second S3 variant holds the yaw constant to isolate the tilt
+    tracking. Both are reported.
+14. **S3 outer-loop gains.** The stock x500 position loop (`MPC_XY_P 0.95`, `MPC_XY_VEL_P_ACC 1.8`)
+    lags the 6 s figure-eight by more than 1 m regardless of the attitude loop; S3 uses one
+    common, documented outer-loop set for all controllers (`scenarios/run_s3.py::OUTER_GAINS`:
+    `MPC_XY_P 1.6`, `MPC_XY_VEL_P_ACC 3.5`, `MPC_XY_VEL_I_ACC 0.8`, `MPC_XY_VEL_D_ACC 0.3`,
+    `MPC_ACC_HOR 8`, `MPC_ACC_HOR_MAX 10`, `MPC_XY_VEL_MAX 10`). S1/S2/S4 keep the stock loop.
+15. **`dOmega_d` feedforward.** The attitude setpoint of `mc_pos_control` is smooth in position
+    but not at the second-derivative level: differentiating it twice (even with the 20 Hz
+    filters) gives `dOmega_d` noise of 18–21 rad/s² RMS in S3, i.e. 0.4–0.46 N m of feedforward
+    noise after `J`, which saturates the law. As anticipated by SPEC Sec. 8, S3 and the wind
+    run are therefore also flown with `MC_QA_FF_MODE = 1` (`Omega_d` only, `dOmega_d = 0`,
+    row "Proposed (dΩ_d = 0)"); both are reported. S1/S2/S4 have a (quasi-)constant setpoint
+    and are unaffected.
+16. **Disturbance yaw scaling.** The paper's pulse vectors scaled by 0.0375 would give
     0.375 N m of yaw, twice the yaw authority; the yaw components are scaled by 0.01
     (≈50 % of the yaw authority) instead (`scenarios/disturbance.yaml`).
 
