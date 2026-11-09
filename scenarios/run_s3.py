@@ -73,11 +73,12 @@ async def fly(a, info, gz=None, out_dir=None, name=None):
             s = 0.5 - 0.5 * math.cos(math.pi * (t_total - tau) / t_ramp)
         (px, py), (vx, vy), _ = lemniscate(tau, A * s, B * s, T)
         _, (vxu, vyu), _ = lemniscate(tau, A, B, T)          # unscaled: heading defined for s -> 0
-        yaw_des = math.degrees(math.atan2(vyu, vxu))
-        dyaw = (yaw_des - last_yaw + 180.0) % 360.0 - 180.0
-        dt_sim = max(0.0, tau - tau_prev); tau_prev = tau
-        step = a.yaw_rate * dt_sim
-        last_yaw = (last_yaw + max(-step, min(step, dyaw)) + 180.0) % 360.0 - 180.0
+        if a.yaw_mode == "heading":
+            yaw_des = math.degrees(math.atan2(vyu, vxu))
+            dyaw = (yaw_des - last_yaw + 180.0) % 360.0 - 180.0
+            dt_sim = max(0.0, tau - tau_prev); tau_prev = tau
+            step = a.yaw_rate * dt_sim
+            last_yaw = (last_yaw + max(-step, min(step, dyaw)) + 180.0) % 360.0 - 180.0
         yaw = last_yaw
         await drone.offboard.set_position_velocity_ned(
             PositionNedYaw(cx + px, cy + py, cz, yaw), VelocityNedYaw(vx, vy, 0.0, 0.0))
@@ -101,7 +102,8 @@ def main():
     ap.add_argument("--period", type=float, default=6.0)
     ap.add_argument("--laps", type=int, default=3)
     ap.add_argument("--alt", type=float, default=5.0)
-    ap.add_argument("--yaw-rate", type=float, default=120.0, help="rate limit of the yaw reference [deg/s]")
+    ap.add_argument("--yaw-rate", type=float, default=60.0, help="rate limit of the yaw reference [deg/s] (heading mode)")
+    ap.add_argument("--yaw-mode", default="heading", choices=["heading", "hold"], help="yaw along the velocity heading (rate-limited) or held constant")
     ap.add_argument("--world", default="quat_att")
     ap.add_argument("--tag", default="")
     ap.add_argument("--gui", action="store_true")
@@ -109,10 +111,10 @@ def main():
     a = ap.parse_args()
     if a.record and not a.world.endswith("_follow"):
         a.world += "_follow"
-    name = f"{a.controller}_T{int(round(a.period))}" + (f"_{a.tag}" if a.tag else "")
+    name = f"{a.controller}_T{int(round(a.period))}" + ("_yawhold" if a.yaw_mode == "hold" else "") + (f"_{a.tag}" if a.tag else "")
     out = ROOT / "logs" / "s3"; out.mkdir(parents=True, exist_ok=True)
     sim = SimSession(world=a.world, headless=not a.gui, boot_params=controller_params(a.controller))
-    info = {"scenario": "s3", "controller": a.controller, "period": a.period, "laps": a.laps, "alt": a.alt, "size_m": [4.0, 2.0], "yaw_rate_limit_deg_s": a.yaw_rate}
+    info = {"scenario": "s3", "controller": a.controller, "period": a.period, "laps": a.laps, "alt": a.alt, "size_m": [4.0, 2.0], "yaw_rate_limit_deg_s": a.yaw_rate, "yaw_mode": a.yaw_mode}
     sim.start(out / f"{name}_sim")
     gz = None
     if a.record:

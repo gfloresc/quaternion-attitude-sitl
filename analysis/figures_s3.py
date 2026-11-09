@@ -20,13 +20,13 @@ OUT = ROOT / "analysis" / "out"
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--periods", nargs="+", type=int, default=[6, 4])
+    ap.add_argument("--periods", nargs="+", default=["6", "4", "6_yawhold", "4_yawhold"])
     ap.add_argument("--controllers", nargs="+", default=["lipschitz", "native", "pd", "ftsmc"])
     ap.add_argument("--out", default=str(ROOT / "analysis" / "figures"))
     a = ap.parse_args()
     out = Path(a.out); out.mkdir(parents=True, exist_ok=True)
     for per in a.periods:
-        data = {c: np.load(OUT / f"s3_{c}_T{per}.npz") for c in a.controllers if (OUT / f"s3_{c}_T{per}.npz").exists()}
+        data = {c: np.load(OUT / f"s3_{c}_T{per}.npz") for c in a.controllers if (OUT / f"s3_{c}_T{per}.npz").exists()}  # per may carry _yawhold
         if not data:
             continue
         fig, ax = plt.subplots(2, 2, figsize=(fs.COL2, 3.9))

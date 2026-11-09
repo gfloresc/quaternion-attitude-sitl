@@ -49,9 +49,10 @@ def main():
                                           "tau_L2sq", "TV_tau", "taudot_max", "alt_loss", "sat_frac"], f"S2: recovery from {ang}° roll"))
     if (OUT / "s3_metrics.json").exists():
         s3 = json.load(open(OUT / "s3_metrics.json"))
-        for per in sorted(s3, key=int, reverse=True):
-            out.append(md_table(s3[per], ["qv_rms", "qv_peak", "qv_L1", "qv_L2sq", "w_max", "tau_max", "tau_L1", "tau_L2sq", "TV_tau", "taudot_max", "pos_rmse", "pos_max", "sat_frac"],
-                                f"S3: figure-eight 4 m x 2 m, period {per} s"))
+        for key in sorted(s3, key=lambda k: (-int(k.split("_")[0]), k)):
+            per = key.split("_")[0]; yawtxt = "yaw held" if "yawhold" in key else "yaw along the velocity heading, rate-limited to 60°/s"
+            out.append(md_table(s3[key], ["qv_rms", "qv_peak", "qv_L1", "qv_L2sq", "w_max", "tau_max", "tau_L1", "tau_L2sq", "TV_tau", "taudot_max", "pos_rmse", "pos_max", "sat_frac"],
+                                f"S3: figure-eight 4 m x 2 m, period {per} s, {yawtxt}"))
     if (OUT / "s1_wind_metrics.json").exists():
         sw = json.load(open(OUT / "s1_wind_metrics.json"))
         out.append(md_table(sw, ["qv_peak", "qv_L1", "qv_L2sq", "w_max", "tau_max", "tau_L1", "TV_tau", "taudot_max", "pos_rmse", "pos_max", "sat_frac"],

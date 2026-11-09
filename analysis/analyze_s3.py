@@ -24,10 +24,7 @@ def analyze(ulg: Path, info: dict):
     L = Log(ulg)
     T = float(info["period"]); laps = int(info["laps"])
     # position setpoint stream: the figure-eight starts when the setpoint leaves the hover point
-    tps, ps = L.position_setpoint()
-    d0 = np.linalg.norm(ps[:, :2] - ps[0, :2], axis=1)
-    k0 = np.argmax(d0 > 0.02)
-    t_fig0 = tps[k0]
+    t_fig0 = float(info["t_sim_start"])          # start of the figure-eight (sim time, from the runner)
     t_a, t_b = t_fig0 + T, t_fig0 + T + laps * T   # recorded laps (after the ramp-up lap)
     tg, w = L.rates(); m = (tg >= t_a) & (tg <= t_b); t = tg[m]; W = w[m]
     ta, q = L.attitude(); Q = interp_quat(ta, q, t)
@@ -40,7 +37,10 @@ def analyze(ulg: Path, info: dict):
         wd = np.zeros_like(W); sat = 0.0
     Re = rotmat(Qe); wt = W - np.einsum("nji,nj->ni", Re, wd); wn = np.linalg.norm(wt, axis=1)
     tt, tau = L.torque_nm(); mt = (tt >= t_a) & (tt <= t_b); tt = tt[mt]; tau = tau[mt]
-    tp, p = L.position(); P = interp_rows(tp, p, t); Pref = interp_rows(tps, ps, t)
+    tp, p = L.position(); P = interp_rows(tp, p, t)
+    # commanded trajectory (exact, 50 Hz) from the run's reference CSV, on the sim-time base
+    ref = np.loadtxt(ulg.with_name(ulg.stem + "_ref.csv"), delimiter=",", skiprows=1, ndmin=2)
+    Pref = interp_rows(ref[:, 0] + info["t_sim_start"], ref[:, 1:4], t)
     res = attitude_metrics(t, qv, wn, t_ref=t_a, qv_tol=0.02)
     res.update(torque_metrics(tt, tau)); res.update(position_metrics(t, P, Pref))
     res["qv_rms"] = float(np.sqrt(np.mean(qv ** 2))); res["qv_peak_deg"] = float(np.degrees(2 * np.arcsin(min(1, qv.max()))))
@@ -55,10 +55,11 @@ def main():
     OUT.mkdir(parents=True, exist_ok=True)
     runs = {}
     for f in sorted(glob.glob(str(ROOT / "logs/s3/*.ulg"))):
-        mm = re.match(r"(.+?)_T(\d+)$", Path(f).stem)
+        mm = re.match(r"(.+?)_T(\d+)(_yawhold)?$", Path(f).stem)
         if not mm:
             continue
         ctrl, per = mm.group(1), int(mm.group(2))
+        key = f"{per}" + ("_yawhold" if mm.group(3) else "")
         info = json.load(open(Path(f).with_name(Path(f).stem + "_run.json")))
         if "error" in info:
             print("skip (failed run)", f); continue
@@ -66,18 +67,19 @@ def main():
             r = analyze(Path(f), info)
         except Exception as e:
             print("skip", f, e); continue
-        runs.setdefault(per, {})[ctrl] = r
-        print(f"{ctrl:10s} T={per}s: |qe| rms {r['qv_rms']:.4f} peak {r['qv_peak']:.4f} ({r['qv_peak_deg']:.1f} deg)  L1 {r['qv_L1']:.3f}  "
+        runs.setdefault(key, {})[ctrl] = r
+        print(f"{ctrl:10s} T={key}: |qe| rms {r['qv_rms']:.4f} peak {r['qv_peak']:.4f} ({r['qv_peak_deg']:.1f} deg)  L1 {r['qv_L1']:.3f}  "
               f"pos rmse/max {r['pos_rmse']:.3f}/{r['pos_max']:.3f} m  tau_max {r['tau_max']:.3f} TV {r['TV_tau']:.1f} taudot {r['taudot_max']:.0f}  sat {r['sat_frac']:.1f}%  vmax {r['speed_max']:.2f} m/s")
     json.dump(runs, open(OUT / "s3_metrics.json", "w"), indent=2)
     from metrics_common import METRIC_LABELS
     METRIC_LABELS["qv_rms"] = (r"$\|q_e\|$ RMS", "{:.4f}", "min")
     metrics = ["qv_rms", "qv_peak", "qv_L1", "qv_L2sq", "w_max", "tau_max", "tau_L1", "tau_L2sq", "TV_tau", "taudot_max", "pos_rmse", "pos_max", "sat_frac"]
-    for per, rows in runs.items():
+    for key, rows in runs.items():
         rate = np.mean([r["rate_hz"] for r in rows.values()])
-        tex = latex_table(rows, metrics, f"S3: figure-eight 4\\,m$\\times$2\\,m, period {per}\\,s, yaw along the velocity, {int(rows[next(iter(rows))]['window'][1]-rows[next(iter(rows))]['window'][0])}\\,s window, x500 SITL.",
-                          f"tab:s3_T{per}", f"Log/control rate {rate:.0f} Hz; attitude error vs the attitude setpoint of the (identical) PX4 position loop.")
-        open(OUT / f"s3_table_T{per}.tex", "w").write(tex)
+        per = key.split("_")[0]; yawtxt = "yaw held" if "yawhold" in key else "yaw along the velocity heading (rate-limited to 60\\,deg/s)"
+        tex = latex_table(rows, metrics, f"S3: figure-eight 4\\,m$\\times$2\\,m, period {per}\\,s, {yawtxt}, {int(rows[next(iter(rows))]['window'][1]-rows[next(iter(rows))]['window'][0])}\\,s window, x500 SITL.",
+                          f"tab:s3_T{key}", f"Log/control rate {rate:.0f} Hz; attitude error vs the attitude setpoint of the (identical) PX4 position loop; position error vs the commanded trajectory.")
+        open(OUT / f"s3_table_T{key}.tex", "w").write(tex)
     print("wrote", OUT / "s3_metrics.json")
 
 
