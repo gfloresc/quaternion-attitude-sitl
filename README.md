@@ -65,6 +65,21 @@ python3 analysis/analyze_s2.py
 Gains live in `scenarios/gains.yaml`; `python3 analysis/gains.py` checks the gain
 conditions (54), (55), (59) of the paper for the proposed controller.
 
+## Results at a glance (x500, Gazebo Harmonic, ≈240 Hz; details and all tables in `report.md`)
+
+| | Proposed | PX4 native | PD | QFTSMC (raw) |
+|---|---|---|---|---|
+| S1 hover, 0.6 N m pulses: max recovery [s] / TV(τ) [N m] | 0.18 / 24 | 0.33 / 25 | 0.40 / 7 | 0.24 / 380 |
+| S2 recovery from 90° / 150°: t_s [s] | 0.86 / 1.02 | 0.65 / 0.80 | 1.02 / 1.08 | 0.91 / 1.11 |
+| S2 peak torque [N m] (custom laws limited to 1.3) | 1.30 | 1.82 | 0.95 | 0.96 |
+| S3 figure-eight 6 s, yaw held: RMS attitude error | 0.053 (dΩ_d = 0) | 0.109 | 0.050 | 0.033 |
+
+The proposed law is the fastest of the budget-limited laws in the large-angle recovery and
+keeps a smooth torque (the raw sliding mode chatters at ±0.5 N m); it has no integral action,
+so constant biases leave a small steady offset that the position loop absorbs. See
+`report.md` Sec. 8 for the deviations from the specification (yaw torque saturation,
+setpoint-step rejection, S3 yaw-rate limit and outer-loop gains, `dΩ_d` feedforward).
+
 ## Hardware and software used
 
 Dell workstation, Ubuntu 22.04, 28 cores / 31 GB RAM; PX4 v1.17.0; Gazebo Sim 8.15.0;
