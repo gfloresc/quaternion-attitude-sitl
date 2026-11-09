@@ -11,7 +11,8 @@ ROOT = Path(__file__).resolve().parents[1]
 
 CANDIDATES = {
     "pd": [  # Kq [N m], Kw [N m s]; Kq*0.5 <= 1.3 N m at 90 deg (e_R = 0.5 sin 90)
-        dict(MC_QPD_KQ=1.5, MC_QPD_KW=0.20), dict(MC_QPD_KQ=2.0, MC_QPD_KW=0.25),
+        dict(MC_QPD_KQ=1.5, MC_QPD_KW=0.20),
+        dict(MC_QPD_KQ=1.0, MC_QPD_KW=0.20), dict(MC_QPD_KQ=1.2, MC_QPD_KW=0.25),  # slower candidates: match t_s of the proposed law dict(MC_QPD_KQ=2.0, MC_QPD_KW=0.25),
         dict(MC_QPD_KQ=2.5, MC_QPD_KW=0.30), dict(MC_QPD_KQ=2.0, MC_QPD_KW=0.35),
         dict(MC_QPD_KQ=2.5, MC_QPD_KW=0.40),
     ],

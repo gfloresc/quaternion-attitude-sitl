@@ -33,23 +33,25 @@ def main():
     ap.add_argument("--angles", nargs="+", type=int, default=[90, 120, 150])
     ap.add_argument("--periods", nargs="+", type=int, default=[6, 4])
     ap.add_argument("--force", action="store_true")
+    ap.add_argument("--record", action="store_true", help="record cameras for the video in every run")
     a = ap.parse_args()
     py = [sys.executable, "-W", "ignore"]
+    rec = ["--record"] if a.record else []
     jobs = []
     if "s1" in a.scenarios:
         for c in a.controllers + (["ftsmc_bl"] if "ftsmc" in a.controllers else []):
-            jobs.append((py + [str(ROOT / "scenarios/run_s1.py"), "--controller", c], ROOT / f"logs/s1/{c}.ulg"))
+            jobs.append((py + [str(ROOT / "scenarios/run_s1.py"), "--controller", c] + rec, ROOT / f"logs/s1/{c}.ulg"))
     if "s2" in a.scenarios:
         for ang in a.angles:
             for c in a.controllers + (["ftsmc_bl"] if ("ftsmc" in a.controllers and ang == 90) else []):
-                jobs.append((py + [str(ROOT / "scenarios/run_s2.py"), "--controller", c, "--angle", str(ang)], ROOT / f"logs/s2/{c}_{ang}.ulg"))
+                jobs.append((py + [str(ROOT / "scenarios/run_s2.py"), "--controller", c, "--angle", str(ang)] + rec, ROOT / f"logs/s2/{c}_{ang}.ulg"))
     if "s3" in a.scenarios:
         for per in a.periods:
             for c in a.controllers:
-                jobs.append((py + [str(ROOT / "scenarios/run_s3.py"), "--controller", c, "--period", str(per)], ROOT / f"logs/s3/{c}_T{per}.ulg"))
+                jobs.append((py + [str(ROOT / "scenarios/run_s3.py"), "--controller", c, "--period", str(per)] + rec, ROOT / f"logs/s3/{c}_T{per}.ulg"))
     if "s4" in a.scenarios and (ROOT / "scenarios/run_s4.py").exists():
         for c in a.controllers:
-            jobs.append((py + [str(ROOT / "scenarios/run_s4.py"), "--controller", c], ROOT / f"logs/s4/{c}.ulg"))
+            jobs.append((py + [str(ROOT / "scenarios/run_s4.py"), "--controller", c] + rec, ROOT / f"logs/s4/{c}.ulg"))
     failed = []
     for cmd, ulg in jobs:
         if ulg.exists() and not a.force:

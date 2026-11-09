@@ -1,0 +1,58 @@
+[
+  {
+    "candidate": {
+      "MC_QSM_A1": 2.0,
+      "MC_QSM_A2": 1.0,
+      "MC_QSM_UPS": 0.1,
+      "MC_QSM_B1": 0.1,
+      "MC_QSM_B2": 0.05
+    },
+    "report": [
+      "ts_5pct_s                    1.1160       1.0040",
+      "peak_tau_i                   0.4133       0.8165",
+      "altitude loss 43.24 m (regulation window 4.00 s), saturated samples 0, log rate 240 Hz, step at t=51.92 s"
+    ]
+  },
+  {
+    "candidate": {
+      "MC_QSM_A1": 2.5,
+      "MC_QSM_A2": 1.0,
+      "MC_QSM_UPS": 0.15,
+      "MC_QSM_B1": 0.15,
+      "MC_QSM_B2": 0.05
+    },
+    "report": [
+      "ts_5pct_s                    1.0600       1.0040",
+      "peak_tau_i                   0.6122       0.8165",
+      "altitude loss 40.98 m (regulation window 4.00 s), saturated samples 0, log rate 240 Hz, step at t=53.40 s"
+    ]
+  },
+  {
+    "candidate": {
+      "MC_QSM_A1": 3.0,
+      "MC_QSM_A2": 1.5,
+      "MC_QSM_UPS": 0.15,
+      "MC_QSM_B1": 0.2,
+      "MC_QSM_B2": 0.08
+    },
+    "report": [
+      "ts_5pct_s                    0.8760       1.0040",
+      "peak_tau_i                   1.0002       0.8165",
+      "altitude loss 38.86 m (regulation window 4.00 s), saturated samples 0, log rate 234 Hz, step at t=54.36 s"
+    ]
+  },
+  {
+    "candidate": {
+      "MC_QSM_A1": 2.5,
+      "MC_QSM_A2": 1.0,
+      "MC_QSM_UPS": 0.25,
+      "MC_QSM_B1": 0.25,
+      "MC_QSM_B2": 0.08
+    },
+    "report": [
+      "ts_5pct_s                    1.0280       1.0040",
+      "peak_tau_i                      nan       0.8165",
+      "altitude loss 43.74 m (regulation window 4.00 s), saturated samples 2, log rate 237 Hz, step at t=53.08 s"
+    ]
+  }
+]

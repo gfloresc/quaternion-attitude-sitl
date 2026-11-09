@@ -43,12 +43,17 @@ def attitude_metrics(t, qv, wn, t_ref=None, qv_tol=None):
 
 def torque_metrics(t, tau):
     """|tau|_max (component), |tau|_{L1}, |tau|_{L2}^2, TV(tau), |tau_dot|_max."""
-    t = np.asarray(t); tau = np.asarray(tau)
+    t = np.asarray(t); tau = np.asarray(tau, dtype=float)
+    # the raw QFTSMC law is singular at q_e,i = 0 (|q_e|^(p-1)); the module publishes 0 for a
+    # non-finite normalized torque, so count those samples and treat them as 0 here
+    bad = ~np.isfinite(tau).all(axis=1)
+    tau = np.where(np.isfinite(tau), tau, 0.0)
     tn = np.linalg.norm(tau, axis=1)
     dt = np.diff(t); dt = np.where(dt > 0, dt, np.nan)
     dtau = np.diff(tau, axis=0)
     tau_dot = np.linalg.norm(dtau, axis=1) / dt
     return {
+        "nonfinite_samples": int(bad.sum()),
         "tau_max": float(np.abs(tau).max()),
         "tau_L1": float(np.trapezoid(tn, t)),
         "tau_L2sq": float(np.trapezoid(tn ** 2, t)),

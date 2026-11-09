@@ -1,0 +1,36 @@
+{
+  "sitl": {
+    "ulog": "/home/gera/Projects/quaternion-attitude-sitl/logs/s2/ftsmc_90_tune3.ulg",
+    "t_step": 53.08,
+    "window_s": 4.0,
+    "delta_q0e": 0.709502801991724,
+    "angle0_deg": 89.61104735966939,
+    "rho_rad_s": 0.15372605621814728,
+    "ts_5pct_s": 1.0279999999999987,
+    "peak_tau_i": NaN,
+    "peak_tau_axes": [
+      NaN,
+      NaN,
+      0.1899999976158142
+    ],
+    "peak_rate": 2.9430744647979736,
+    "alt_loss_m": 43.743682861328125,
+    "saturated_samples": 2,
+    "qv_final": 0.003164519453149668,
+    "rate_hz": 237.06467661691525
+  },
+  "reference": {
+    "delta_q0e": 0.7071067811865476,
+    "angle0_deg": 90.0,
+    "rho_rad_s": 0.0,
+    "ts_5pct_s": 1.004,
+    "peak_tau_i": 0.816496580927726,
+    "peak_tau_axes": [
+      0.816496580927726,
+      0.816496580927726,
+      0.816496580927726
+    ],
+    "peak_rate": 2.4908406784213324,
+    "qv_final": 1.7758525989726498e-08
+  }
+}

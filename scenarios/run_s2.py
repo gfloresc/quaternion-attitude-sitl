@@ -24,7 +24,7 @@ from common import (ROOT, CONTROLLERS, GAINS, SimSession, State, Attitude, Posit
                     land_and_disarm, log)
 
 
-async def fly(a, info: dict):
+async def fly(a, info: dict, gz=None, out_dir=None, name=None):
     drone = await connect()
     await apply_controller(drone, a.controller, a.overrides)
     state = State()
@@ -39,6 +39,9 @@ async def fly(a, info: dict):
     #    the experiment); the controller under test takes over at the step.
     sel = GAINS["controllers"][a.controller]["MC_ATT_CTRL_SEL"]
     await drone.param.set_param_int("MC_ATT_CTRL_SEL", 0)
+    if a.record and gz is not None:
+        gz.start_recording(out_dir, name)
+        await asyncio.sleep(1.0)
     # low thrust while tilting: at 90 deg the thrust is horizontal and would otherwise give
     # ~12 m/s^2 of lateral acceleration (the fall is g regardless of thrust)
     sp_att = Attitude(a.angle, 0.0, yaw, a.attain_thrust)
@@ -75,6 +78,8 @@ async def fly(a, info: dict):
     while state.pos.velocity.down_m_s > 1.0 and time.time() - t0 < 6.0:
         await asyncio.sleep(0.02)
     info["alt_after_brake_m"] = -state.pos.position.down_m
+    if a.record and gz is not None:
+        gz.stop_recording()
     p = state.pos.position
     await drone.offboard.set_position_ned(PositionNedYaw(p.north_m, p.east_m, p.down_m, yaw))
     await asyncio.sleep(6.0)
@@ -95,8 +100,11 @@ def main():
     ap.add_argument("--tag", default="")
     ap.add_argument("--gui", action="store_true")
     ap.add_argument("--speed", type=float, default=1.0, help="simulation real-time factor (lockstep; tuning runs only)")
+    ap.add_argument("--record", action="store_true", help="record the tripod/follow cameras (uses the <world>_cam world)")
     ap.add_argument("--override", nargs="*", default=[], help="PARAM=value overrides of gains.yaml (tuning)")
     a = ap.parse_args()
+    if a.record and not a.world.endswith("_cam"):
+        a.world += "_cam"
     a.overrides = {}
     for kv in a.override:
         k, v = kv.split("="); a.overrides[k] = float(v) if ("." in v or "e" in v.lower()) else int(v)
@@ -108,8 +116,12 @@ def main():
     info = {"scenario": "s2", "controller": a.controller, "angle_deg": a.angle, "alt": a.alt, "thrust": a.thrust,
             "overrides": a.overrides, "speed": a.speed}
     sim.start(out / f"{name}_sim")
+    gz = None
+    if a.record:
+        from common import GzLink
+        gz = GzLink(world=a.world)
     try:
-        asyncio.run(fly(a, info))
+        asyncio.run(fly(a, info, gz, out, name))
     except BaseException as e:
         import traceback; traceback.print_exc()
         info["error"] = repr(e)
@@ -117,6 +129,7 @@ def main():
     finally:
         ulg = sim.stop(out / f"{name}.ulg")
         info["ulog"] = str(ulg)
+        info["recordings"] = gz.recordings if gz else []
         json.dump(info, open(out / f"{name}_run.json", "w"), indent=2, default=str)
         log("done:", name)
         sys.stdout.flush()

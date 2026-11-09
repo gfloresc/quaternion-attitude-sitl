@@ -150,7 +150,31 @@ class GzLink:
         self._rows = []
         self._lock = threading.Lock()
         self.node.subscribe(Wrench, prefix + "/applied", self._on_applied)
+        from gz.msgs10.world_statistics_pb2 import WorldStatistics
+        self._sim_time = None
+        self.node.subscribe(WorldStatistics, f"/world/{world}/stats", self._on_stats)
+        self.recordings = []
         time.sleep(0.5)  # discovery
+
+    def _on_stats(self, msg):
+        self._sim_time = msg.sim_time.sec + msg.sim_time.nsec * 1e-9
+
+    def sim_time(self):
+        return self._sim_time
+
+    def start_recording(self, out_dir: Path, name: str, cameras=("tripod", "follow")):
+        """Start the gz CameraVideoRecorder(s) of the recording world; remembers the sim time."""
+        out_dir.mkdir(parents=True, exist_ok=True)
+        for cam in cameras:
+            fn = str((out_dir / f"{name}_{cam}.mp4").resolve())
+            if self.record(True, fn, service=f"/video/{cam}/record"):
+                self.recordings.append(dict(camera=cam, file=fn, t_sim_start=self.sim_time(), t_wall_start=time.time()))
+
+    def stop_recording(self, cameras=("tripod", "follow")):
+        for cam in cameras:
+            self.record(False, service=f"/video/{cam}/record")
+        for r in self.recordings:
+            r.setdefault("t_sim_stop", self.sim_time())
 
     def _on_applied(self, msg):
         t = msg.header.stamp.sec + msg.header.stamp.nsec * 1e-9

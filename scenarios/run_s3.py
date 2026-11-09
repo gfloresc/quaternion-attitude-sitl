@@ -30,7 +30,7 @@ def lemniscate(tau, A, B, T):
     return p, v, a
 
 
-async def fly(a, info):
+async def fly(a, info, gz=None, out_dir=None, name=None):
     drone = await connect()
     await apply_controller(drone, a.controller)
     state = State(); task = asyncio.ensure_future(state.run(drone)); await wait_state(state)
@@ -44,8 +44,12 @@ async def fly(a, info):
     t_rec = a.laps * T
     t_total = 2 * t_ramp + t_rec
     rows = []
+    if a.record and gz is not None:
+        gz.start_recording(out_dir, name)
+        await asyncio.sleep(1.0)
     t_start = time.time()
     info["t_wall_start"] = t_start
+    info["t_sim_start_approx"] = gz.sim_time() if gz is not None else None
     last_yaw = yaw0
     dt = 0.02
     while True:
@@ -71,7 +75,8 @@ async def fly(a, info):
     info["t_wall_record"] = [t_start + t_ramp, t_start + t_ramp + t_rec]
     await drone.offboard.set_position_ned(PositionNedYaw(cx, cy, cz, yaw0))
     await asyncio.sleep(3.0)
-    pos_max = 0.0
+    if a.record and gz is not None:
+        gz.stop_recording()
     log(f"figure-eight done ({a.laps} laps, T={T}s)")
     await land_and_disarm(drone, state)
     task.cancel()
@@ -87,15 +92,22 @@ def main():
     ap.add_argument("--world", default="quat_att")
     ap.add_argument("--tag", default="")
     ap.add_argument("--gui", action="store_true")
+    ap.add_argument("--record", action="store_true", help="record the tripod/follow cameras (uses the <world>_cam world)")
     a = ap.parse_args()
+    if a.record and not a.world.endswith("_cam"):
+        a.world += "_cam"
     name = f"{a.controller}_T{int(round(a.period))}" + (f"_{a.tag}" if a.tag else "")
     out = ROOT / "logs" / "s3"; out.mkdir(parents=True, exist_ok=True)
     sim = SimSession(world=a.world, headless=not a.gui, boot_params=controller_params(a.controller))
     info = {"scenario": "s3", "controller": a.controller, "period": a.period, "laps": a.laps, "alt": a.alt, "size_m": [4.0, 2.0]}
     sim.start(out / f"{name}_sim")
+    gz = None
+    if a.record:
+        from common import GzLink
+        gz = GzLink(world=a.world)
     rows = []
     try:
-        rows = asyncio.run(fly(a, info))
+        rows = asyncio.run(fly(a, info, gz, out, name))
     except BaseException as e:
         import traceback; traceback.print_exc()
         info["error"] = repr(e)
@@ -103,6 +115,7 @@ def main():
     finally:
         ulg = sim.stop(out / f"{name}.ulg")
         info["ulog"] = str(ulg)
+        info["recordings"] = gz.recordings if gz else []
         with open(out / f"{name}_ref.csv", "w", newline="") as f:
             w = csv.writer(f); w.writerow(["t_rel", "x", "y", "z", "vx", "vy", "yaw_deg", "amp_scale"]); w.writerows(rows)
         json.dump(info, open(out / f"{name}_run.json", "w"), indent=2, default=str)

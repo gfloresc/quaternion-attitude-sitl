@@ -1,0 +1,24 @@
+[
+  {
+    "candidate": {
+      "MC_QPD_KQ": 1.0,
+      "MC_QPD_KW": 0.2
+    },
+    "report": [
+      "ts_5pct_s                    0.7960       1.0040",
+      "peak_tau_i                   0.9300       0.8165",
+      "altitude loss 37.22 m (regulation window 4.00 s), saturated samples 0, log rate 236 Hz, step at t=54.36 s"
+    ]
+  },
+  {
+    "candidate": {
+      "MC_QPD_KQ": 1.2,
+      "MC_QPD_KW": 0.25
+    },
+    "report": [
+      "ts_5pct_s                    0.4240       1.0040",
+      "peak_tau_i                   1.1228       0.8165",
+      "altitude loss 38.50 m (regulation window 4.00 s), saturated samples 0, log rate 239 Hz, step at t=53.38 s"
+    ]
+  }
+]
