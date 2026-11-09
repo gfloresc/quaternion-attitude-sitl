@@ -21,7 +21,7 @@ shots:
   - id: formula
     kind: formula
     duration: 21.5
-    background: shots/static_x500.png
+    background: shots/static_x500.png   # frame of the setup recording (scenarios/record_setup.py)
   - id: ch2
     kind: chapter
     number: 2
@@ -29,10 +29,10 @@ shots:
     subtitle: "PX4 SITL · Gazebo Harmonic · x500"
     duration: 2.5
   - id: setup
-    kind: flight
-    source: shots/setup_orbit.mp4
+    kind: clip
+    source: logs/setup/setup_orbit_follow.mp4
+    start: 1.0
     duration: 17.5
-    hud: false
   - id: ch3
     kind: chapter
     number: 3

@@ -233,7 +233,7 @@ def clip_frames(mp4: Path, t_sim_rec_start: float, t_from: float, t_to: float, s
 def flight_shot(shot: Shot, meta, first_seen: set):
     s = shot.spec; scenario = s["scenario"]; ctrl = s["controller"]
     names = [f"{ctrl}_{a}" for a in s["angles"]] if "angles" in s else [ctrl + (f"_T{s['period']}" if "period" in s else "")]
-    camera = "follow" if scenario == "s3" else "tripod"
+    camera = "follow" if scenario in ("s2", "s3") else "tripod"
     a, b = s["window"]; speed = float(s.get("speed", 1.0))
     show_lt = ctrl not in first_seen; first_seen.add(ctrl)
     images = []
@@ -292,6 +292,15 @@ def flight_shot(shot: Shot, meta, first_seen: set):
     while len(images) < need and images:
         images.append(images[-1])
     write_frames(shot, iter(images))
+
+
+def clip_shot(shot: Shot, meta):
+    """Plain recording (e.g. the setup orbit): first `duration` seconds of the source file."""
+    s = shot.spec; src = ROOT / s["source"]
+    dur = shot.duration(); n = int(round(dur * FPS))
+    files, tmp = clip_frames(src, 0.0, float(s.get("start", 0.0)), float(s.get("start", 0.0)) + dur, 1.0, n)
+    images = (Image.open(f).convert("RGBA").resize((W, H)) for f in files)
+    write_frames(shot, images)
 
 
 def grid_shot(shot: Shot, meta):
@@ -458,6 +467,8 @@ def main():
             formula_shot(sh, meta)
         elif k == "flight":
             flight_shot(sh, meta, first_seen)
+        elif k == "clip":
+            clip_shot(sh, meta)
         elif k == "grid":
             grid_shot(sh, meta)
         elif k == "table":
