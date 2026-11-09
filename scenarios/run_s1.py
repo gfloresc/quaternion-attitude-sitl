@@ -53,6 +53,10 @@ def main():
     gz = GzLink(world=a.world)
     try:
         asyncio.run(fly(a, gz, info))
+    except BaseException as e:
+        import traceback; traceback.print_exc()
+        info["error"] = repr(e)
+        log("RUN FAILED:", repr(e))
     finally:
         gz.save_applied(out / f"{name}_wrench.csv")
         ulg = sim.stop(out / f"{name}.ulg")

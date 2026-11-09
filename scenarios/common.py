@@ -312,7 +312,17 @@ async def offboard_takeoff(drone: System, state: State, alt: float, yaw_deg: flo
         yaw_deg = state.att.yaw_deg
     sp = PositionNedYaw(0.0, 0.0, -alt, yaw_deg)
     await drone.offboard.set_position_ned(PositionNedYaw(0.0, 0.0, 0.0, yaw_deg))
-    await drone.action.arm()
+    # arming can be rejected for a few seconds after boot (GCS link / EKF checks): retry
+    t0 = time.time(); last = None
+    while True:
+        try:
+            await drone.action.arm()
+            break
+        except Exception as e:  # ActionError
+            last = e
+            if time.time() - t0 > 30:
+                raise RuntimeError(f"arming failed for 30 s: {last}")
+            await asyncio.sleep(1.0)
     try:
         await drone.offboard.start()
     except OffboardError as e:

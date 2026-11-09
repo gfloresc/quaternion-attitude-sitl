@@ -26,7 +26,7 @@ from common import (ROOT, CONTROLLERS, GAINS, SimSession, State, Attitude, Posit
 
 async def fly(a, info: dict):
     drone = await connect()
-    await apply_controller(drone, a.controller)
+    await apply_controller(drone, a.controller, a.overrides)
     state = State()
     task = asyncio.ensure_future(state.run(drone))
     await wait_state(state)
@@ -94,16 +94,26 @@ def main():
     ap.add_argument("--world", default="quat_att")
     ap.add_argument("--tag", default="")
     ap.add_argument("--gui", action="store_true")
+    ap.add_argument("--speed", type=float, default=1.0, help="simulation real-time factor (lockstep; tuning runs only)")
+    ap.add_argument("--override", nargs="*", default=[], help="PARAM=value overrides of gains.yaml (tuning)")
     a = ap.parse_args()
+    a.overrides = {}
+    for kv in a.override:
+        k, v = kv.split("="); a.overrides[k] = float(v) if ("." in v or "e" in v.lower()) else int(v)
 
     name = f"{a.controller}_{int(round(a.angle))}" + (f"_{a.tag}" if a.tag else "")
     out = ROOT / "logs" / "s2"
     out.mkdir(parents=True, exist_ok=True)
-    sim = SimSession(world=a.world, headless=not a.gui, boot_params=controller_params(a.controller))
-    info = {"scenario": "s2", "controller": a.controller, "angle_deg": a.angle, "alt": a.alt, "thrust": a.thrust}
+    sim = SimSession(world=a.world, headless=not a.gui, speed=a.speed, boot_params=controller_params(a.controller, a.overrides))
+    info = {"scenario": "s2", "controller": a.controller, "angle_deg": a.angle, "alt": a.alt, "thrust": a.thrust,
+            "overrides": a.overrides, "speed": a.speed}
     sim.start(out / f"{name}_sim")
     try:
         asyncio.run(fly(a, info))
+    except BaseException as e:
+        import traceback; traceback.print_exc()
+        info["error"] = repr(e)
+        log("RUN FAILED:", repr(e))
     finally:
         ulg = sim.stop(out / f"{name}.ulg")
         info["ulog"] = str(ulg)

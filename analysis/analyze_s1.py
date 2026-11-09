@@ -71,14 +71,19 @@ def analyze(ctrl, sched):
     res.update(torque_metrics(tt, tau))
     res.update(position_metrics(t, P, p_ref))
     res["sat_frac"] = float(sat)
-    # recovery after each pulse group: first time after the group's end at which |q_e| < 0.02 and stays
+    # recovery after each pulse group: first time after the group's end at which |q_e| is back
+    # within 0.01 (~1.1 deg) of its pre-pulse quasi-steady value and stays there (the proposed law
+    # has no integrator, so the constant bias leaves a residual |q_e| ~ |bias|/k3 that is not a
+    # "recovery" quantity)
     rec = []
     groups = pulse_groups(sched)
     for (g0, g1) in groups:
+        pre = (t >= t_on + g0 - 0.6) & (t <= t_on + g0 - 0.1)
+        base = float(np.median(qv[pre])) if pre.any() else 0.0
         a = t_on + g1
         b = a + 2.5  # look-ahead; next group is >= 3 s later
         mm = (t >= a) & (t <= b)
-        rec.append(settling_time(t[mm] - a, qv[mm], 0.02))
+        rec.append(settling_time(t[mm] - a, np.abs(qv[mm] - base), 0.01))
     res["recovery_s"] = rec
     res["recovery_mean"] = float(np.nanmean(rec)); res["recovery_max"] = float(np.nanmax(rec))
     res["qv_peak_deg"] = float(np.degrees(2 * np.arcsin(min(1.0, qv.max()))))
@@ -109,7 +114,7 @@ def main():
                "tau_max", "tau_L1", "tau_L2sq", "TV_tau", "taudot_max", "pos_rmse", "pos_max", "sat_frac"]
     rate = np.mean([r["rate_hz"] for r in rows.values()]) if rows else 0
     tex = latex_table(rows, metrics, "S1: hover under the torque-disturbance schedule (20 s window), x500 SITL.",
-                      "tab:s1", f"Log/control rate {rate:.0f} Hz. Recovery: time after each pulse group until $\\|q_e\\|<0.02$. "
+                      "tab:s1", f"Log/control rate {rate:.0f} Hz. Recovery: time after each pulse group until $\\|q_e\\|$ is back within 0.01 of its pre-pulse value. "
                       "Saturation: fraction of samples with the component-wise torque limit active.")
     open(OUT / "s1_table.tex", "w").write(tex)
     print("wrote", OUT / "s1_metrics.json", OUT / "s1_table.tex")

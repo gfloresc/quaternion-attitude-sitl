@@ -96,6 +96,10 @@ def main():
     rows = []
     try:
         rows = asyncio.run(fly(a, info))
+    except BaseException as e:
+        import traceback; traceback.print_exc()
+        info["error"] = repr(e)
+        log("RUN FAILED:", repr(e))
     finally:
         ulg = sim.stop(out / f"{name}.ulg")
         info["ulog"] = str(ulg)
