@@ -1,0 +1,28 @@
+\begin{table}[t]
+\centering
+\caption{S2: recovery from 90$^\circ$ roll (thrust = hover), x500 SITL.}
+\label{tab:s2_90}
+\begin{tabular}{lrrrrr}
+\toprule
+Metric & Proposed & PX4 native & PD & QFTSMC & QFTSMC (b.l.) \\
+\midrule
+$\delta=q_{0e}(0)$ & 0.704 & 0.705 & 0.704 & \textbf{0.737} & 0.735 \\
+$\rho=\|\Omega(0)\|$ [rad/s] & 0.23 & \textbf{0.40} & 0.25 & 0.25 & 0.25 \\
+$t_s$ (5\,\%) [s] & 0.84 & \textbf{0.65} & 1.02 & 0.91 & 0.90 \\
+$t_s$ ($\|q_e\|<0.05$) [s] & 0.79 & \textbf{0.60} & 0.87 & 0.84 & 0.84 \\
+$\|q_v\|_{L_1}$ & 0.2848 & \textbf{0.2191} & 0.2313 & 0.2712 & 0.2709 \\
+ITAE & 0.0873 & \textbf{0.0585} & 0.0672 & 0.0779 & 0.0769 \\
+$\|\Omega\|_{\max}$ [rad/s] & \textbf{3.252} & 4.296 & 4.766 & 3.351 & 3.333 \\
+$\|\Omega\|_{L_2}^2$ & 3.3728 & 4.9825 & 6.4056 & \textbf{2.9143} & 2.9377 \\
+$\|q_v(T)\|$ & 0.0292 & 0.0132 & 0.0168 & 0.0020 & \textbf{0.0019} \\
+$\|\tau\|_{\max}$ [N\,m] & 1.300 & 1.825 & \textbf{0.952} & 0.956 & 0.981 \\
+$\|\tau\|_{L_1}$ [N\,m\,s] & \textbf{0.274} & 0.283 & 0.278 & 0.488 & 0.379 \\
+$\|\tau\|_{L_2}^2$ [N$^2$m$^2$s] & \textbf{0.0994} & 0.1483 & 0.1136 & 0.1770 & 0.1248 \\
+TV($\tau$) [N\,m] & \textbf{1.99} & 4.93 & 2.94 & 20.76 & 11.41 \\
+$\|\dot\tau\|_{\max}$ [N\,m/s] & \textbf{23.3} & 481.7 & 247.6 & 89.2 & 66.3 \\
+altitude loss [m] & 14.13 & 14.00 & \textbf{13.85} & 18.17 & 17.75 \\
+saturation [\%] & 0.8 & \textbf{0.0} & \textbf{0.0} & 0.8 & \textbf{0.0} \\
+\bottomrule
+\end{tabular}
+\\[2pt]\footnotesize Log/control rate 240 Hz; window = regulation phase (1.5 s). Altitude loss over the window (the vehicle falls while tilted).
+\end{table}

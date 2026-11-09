@@ -6,7 +6,6 @@ pack/
 build/
 logs/*.ulg
 logs/**/*.ulg
-analysis/out/
 video/out/
 video/shots/
 video/audio/*.wav

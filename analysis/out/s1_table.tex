@@ -1,0 +1,29 @@
+\begin{table}[t]
+\centering
+\caption{S1: hover under the torque-disturbance schedule (20 s window), x500 SITL.}
+\label{tab:s1}
+\begin{tabular}{lrrrr}
+\toprule
+Metric & Proposed & PX4 native & PD & QFTSMC \\
+\midrule
+$\|q_v\|_{\max}$ & 0.0595 & \textbf{0.0281} & 0.0685 & 0.0473 \\
+$\|q_v\|_{L_1}$ & 0.3615 & \textbf{0.0806} & 0.3749 & 0.0900 \\
+$\|q_v\|_{L_2}^2$ & 0.00695 & \textbf{0.00081} & 0.00795 & 0.00097 \\
+ITAE & 3.6928 & \textbf{0.5658} & 3.8046 & 0.9045 \\
+mean recovery [s] & \textbf{0.06} & 0.12 & 0.31 & 0.09 \\
+max recovery [s] & \textbf{0.18} & 0.33 & 0.40 & 0.24 \\
+$\|\Omega\|_{\max}$ [rad/s] & 1.392 & \textbf{1.029} & 1.427 & 1.816 \\
+$\|\Omega\|_{L_2}^2$ & 0.7101 & \textbf{0.3393} & 0.8668 & 1.9667 \\
+$\|q_v(T)\|$ & 0.0173 & \textbf{0.0009} & 0.0179 & 0.0037 \\
+$\|\tau\|_{\max}$ [N\,m] & 0.549 & 0.667 & \textbf{0.301} & 1.300 \\
+$\|\tau\|_{L_1}$ [N\,m\,s] & 1.066 & 1.107 & \textbf{0.897} & 7.124 \\
+$\|\tau\|_{L_2}^2$ [N$^2$m$^2$s] & 0.1818 & 0.2505 & \textbf{0.0675} & 2.6977 \\
+TV($\tau$) [N\,m] & 24.28 & 25.48 & \textbf{6.70} & 380.35 \\
+$\|\dot\tau\|_{\max}$ [N\,m/s] & 31.3 & 46.0 & \textbf{9.1} & 268.8 \\
+pos. RMSE [m] & 0.071 & 0.040 & 0.098 & \textbf{0.024} \\
+pos. max exc. [m] & 0.141 & 0.078 & 0.181 & \textbf{0.059} \\
+saturation [\%] & \textbf{0.0} & \textbf{0.0} & \textbf{0.0} & 0.3 \\
+\bottomrule
+\end{tabular}
+\\[2pt]\footnotesize Log/control rate 240 Hz. Recovery: time after each pulse group until $\|q_e\|$ is back within 0.01 of its pre-pulse value. Saturation: fraction of samples with the component-wise torque limit active.
+\end{table}
