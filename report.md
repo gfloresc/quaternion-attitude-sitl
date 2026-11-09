@@ -181,5 +181,7 @@ tilted (no integrator in the law, as specified). Other scenarios: *TBD*.
 
 ## 10. Open questions
 
+0. The institutional e-mail for `CITATION.cff` is not in the pack; a placeholder is used (`gerardo.flores@example.edu`). Replace it (and confirm the affiliation string) before making the repository visible.
+
 1. *(SPEC 15.1)* QFTSMC saturation in SITL — *TBD after S2 runs*.
 2. *(SPEC 15.2)* Largest feasible S2 angle — *TBD*.
