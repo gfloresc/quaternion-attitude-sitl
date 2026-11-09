@@ -409,7 +409,8 @@ async def offboard_takeoff(drone: System, state: State, alt: float, yaw_deg: flo
         await asyncio.sleep(0.1)
         err = abs(-state.pos.position.down_m - alt)
         # strict: still air (speed, tilt); non-strict (wind runs): altitude only
-        ok = (err < 0.15 and state.speed < 0.15 and state.tilt_deg < 1.5) if strict else (err < 0.5)
+        # tilt bound is loose (5 deg): the EKF attitude carries a ~1-2 deg bias from the gz IMU bias model
+        ok = (err < 0.15 and state.speed < 0.15 and state.tilt_deg < 5.0) if strict else (err < 0.5)
         if ok and t_ok is None:
             t_ok = state.t_sim
         if not ok:
