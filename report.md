@@ -1,0 +1,159 @@
+# Report: PX4 SITL validation of the Lipschitz quaternion attitude controller
+
+Status: **in progress** (started 2026-11-09). Sections are filled as the work advances;
+numbers marked *TBD* are not measured yet.
+
+## 1. Environment
+
+| Item | Value |
+|---|---|
+| Machine | Dell, Ubuntu 22.04, 28 cores, 31 GB RAM |
+| PX4 | `PX4-Autopilot` tag `v1.17.0`, branch `feature/quat-lipschitz-att`, remote `gfloresc` |
+| Gazebo | Harmonic 8.15.0 (`gz-harmonic`), `apply-link-wrench`, `wind-effects`, `camera-video-recorder` plugins present |
+| Python | 3.10.12, numpy 2.2.6, matplotlib 3.10.9, pyulog, pymavlink, MAVSDK-Python (user install) |
+| Toolchain | gcc 11.4, cmake 3.22, ninja; googletest fetched by CMake (not installed system-wide) |
+| Video | ffmpeg 7.0.2 from `imageio_ffmpeg` (no system ffmpeg), Piper TTS 1.8 (user install) |
+| LaTeX | TeX Live without `newtxtext`/`newtxmath`; `mathptmx`/`txfonts` available (see deviations) |
+
+## 2. Controller cores and unit test (SPEC Sec. 3, checklist item 1)
+
+The three laws are header-only, templated on the scalar type and depend only on
+the PX4 `matrix::` library (`PX4-Autopilot/src/lib/quat_attitude_control/`):
+
+- `QuatLipschitzAttitudeControl.hpp` — Eq. (43); regulation (38) is the same call with
+  `Q_d = (1,0,0,0)`, `Omega_d = dOmega_d = 0` (tested bit-for-bit).
+- `QuatPDAttitudeControl.hpp` — geometric PD of `controller_pd.py`.
+- `QuatFTSMCAttitudeControl.hpp` — raw QFTSMC of `controller_qftsmc_raw.py` (+ optional boundary layer `phi`).
+
+`controllers/test/test_law_check.cpp` (gtest, `make test-law`) against the Python reference:
+
+| Check | float32 | double | SPEC bound |
+|---|---|---|---|
+| `law_check.csv`, max abs torque error [N m] | 1.55e-6 | 2.7e-15 | < 1e-5 (float), < 1e-9 (double) |
+| `law_check.csv`, max abs `Q_e` error | 1.49e-7 | 2.2e-16 | — |
+| `law_check.csv`, max abs `Omega~` error | 2.18e-6 | 4.4e-15 | — |
+| `baseline_check.csv`, PD max abs error [N m] | 1.8e-7 | 0 | — |
+| `baseline_check.csv`, QFTSMC max rel error | 8.5e-6 | 2.9e-14 | — |
+
+Note on the hemisphere: `law_check.csv` was generated without flipping `Q_e` to
+`q0e >= 0` (first row has `qe0 = -0.26`). The core takes a `shortest_path` flag:
+the test passes `false` to reproduce the CSV exactly; the flight modules pass
+`true` (SPEC Sec. 1). Samples with `q0e < 0` are outside the theorem's initial set.
+
+## 3. Vehicle numbers (SPEC Sec. 6)
+
+Verified in `Tools/simulation/gz/models/x500_base/model.sdf` and `x500/model.sdf` of the
+v1.17.0 clone: mass 2.0 kg, `J = diag(0.0216667, 0.0216667, 0.0400)`, rotors at
+(±0.174, ±0.174) m, `motorConstant 8.54858e-6`, `momentConstant 0.016`,
+`maxRotVelocity 1000`, `timeConstantUp/Down 0.0125/0.025 s`, rotors 0,1 CCW and 2,3 CW.
+All equal to the SPEC values.
+
+### 3.1 Allocator mapping (normalized torque -> N m)
+
+PX4 airframe `4001_gz_x500` describes the geometry to the allocator as
+`CA_ROTOR*_PX = ±0.13`, `PY = ±0.22/0.20`, `KM = ±0.05`, `CT = 6.5` (defaults), i.e.
+**not** the physical 0.174 m arms nor the 0.016 moment constant. Because the
+pseudo-inverse mixer is re-normalized per axis (`ControlAllocationPseudoInverse::
+updateControlAllocationMatrixScale`), only the pattern matters: the normalized
+mixer is
+
+```
+roll : du = [-0.4377, +0.4377, +0.4377, -0.4377]
+pitch: du = [+0.7071, -0.7071, +0.7071, -0.7071]
+yaw  : du = [+0.9091, +1.0000, -0.9091, -1.0000]
+```
+
+per unit normalized torque (motors 0..3), with the gz motor command
+`omega = 150 + 850 u` rad/s and thrust `8.54858e-6 omega^2`. Linearized at hover
+(`u = 0.715`, `omega = 757 rad/s`, `dT/du = 11.0 N`), computed by
+`analysis/allocator_map.py`:
+
+| Axis | N m per unit normalized torque | one motor saturates at normalized | ≈ N m |
+|---|---|---|---|
+| roll | 3.354 | 0.652 | 2.19 |
+| pitch | 5.418 | 0.403 | 2.19 |
+| yaw | 0.672 | 0.285 | 0.19 |
+
+Roll and pitch differ because the PX4 geometry is asymmetric (0.13 vs 0.22) while
+the real x500 is symmetric. These gains are the defaults of `MC_QA_TRQ_R/P/Y`; the
+modules compute `tau` in N m and divide by them. The mapping is quadratic in `u`,
+so away from hover thrust the effective gain changes by ±(T/T_hover)^0.5 (±15 % for
+±30 % thrust); this is a known, documented approximation. *TBD:* static SITL
+verification (commanded normalized torque vs. actuator deltas, motors unarmed in
+lockstep).
+
+## 4. PX4 integration
+
+Branch `feature/quat-lipschitz-att` (base `v1.17.0`):
+
+- `src/lib/quat_attitude_control/` — the three cores + `QuatAttitudeModuleBase`
+  (subscriptions, reference generator, N m → normalized conversion, thrust pass-through,
+  `quat_att_control_status` log topic).
+- `src/modules/mc_quat_lipschitz_att`, `mc_quat_pd_att`, `mc_quat_ftsmc_att` — thin
+  modules (one per controller), parameters `MC_QL_*`, `MC_QPD_*`, `MC_QSM_*`, common
+  `MC_QA_*` (inertia, allocator mapping, feedforward mode and filter cutoffs).
+- `MC_ATT_CTRL_SEL` (in `mc_att_control` params, always built): 0 native, 1 proposed,
+  2 PD, 3 QFTSMC. `mc_rate_control` stands down (publishes nothing, integrator reset)
+  while an external module is selected **and** publishing; a 300 ms watchdog and the
+  `flag_control_attitude_enabled` flag bring the native loop back automatically, so
+  failsafe/land paths work with any selection. `mc_att_control` keeps publishing
+  `vehicle_rates_setpoint` (harmless, used by the fallback).
+- `msg/QuatAttControlStatus.msg` logged at full rate (default and high-rate profiles):
+  `q_e`, `Omega~`, `Omega_d`, `dOmega_d`, `tau` [N m] (saturated/unsaturated), normalized
+  torque, saturation flag, `V`, sliding variable.
+- Reference generator: `Omega_d` by finite difference of consecutive `q_d`
+  (`Q_d(k-1)^-1 * Q_d(k)` → rotation vector / dt, desired body frame), first-order
+  low-pass `MC_QA_WD_CUT` (20 Hz); `dOmega_d` by differentiating the filtered `Omega_d`
+  with low-pass `MC_QA_WDD_CUT` (20 Hz). `MC_QA_FF_MODE` 0/1/2 selects none / `Omega_d`
+  only / both. The law itself is stateless; this state belongs to the reference.
+  `vehicle_rates_setpoint` was *not* used for `Omega_d`: the native attitude P-law's
+  output is a command, not the time derivative of `Q_d`.
+
+## 5. Gains and gain conditions (SPEC Sec. 4)
+
+`analysis/gains.py` with the SPEC Sec. 6 candidates
+(`k1 = 0.05, k3 = 2.0, k4 = 0.35, kappa = 0.3, b = 0.05, d_w = d_q = 0.05, eta_i = 1`, x500 `J`):
+
+| Quantity | Value |
+|---|---|
+| beta_q (54) | 0.0550 |
+| beta_omega (55) | 0.2055 |
+| c2 | 4.002 |
+| lambda | 0.01374 |
+| k3 bar | 1.9999 |
+| (59) bound for 90°, rho = 0 | k3 > 0.0002 |
+| (59) bound for 120°, rho = 0 | k3 > 0.0003 |
+| (59) bound for 150°, rho = 0 | k3 > 0.0006 |
+
+All conditions hold. Final SITL gains: *TBD* (written back to `make_reference.py::cfg_x500()` if changed).
+
+## 6. Scenarios, tables, figures — *TBD*
+
+## 7. S2 angle limit — *TBD*
+
+## 8. Deviations from the SPEC (with reasons)
+
+1. **Figure fonts.** `newtxtext`/`newtxmath` are not installed and there is no sudo on
+   this machine; figures use `mathptmx` (Times text and math) as the closest available
+   substitute. Swap the preamble line in `analysis/figstyle.py` to `newtx` when the
+   package is available.
+2. **law_check hemisphere.** See Sec. 2: the reference CSV is unflipped, the flight code flips.
+3. **Allocator geometry.** PX4's `4001_gz_x500` CA geometry is not the physical geometry
+   (Sec. 3.1); the native controller is kept with its defaults as required, and the
+   mapping is measured instead of corrected.
+
+## 9. Checklist (SPEC Sec. 13)
+
+- [x] `law_check.csv` reproduced to float precision by the C++ module.
+- [x] Gains satisfy Sec. 4 and (59) for each scenario; numbers printed (Sec. 5; re-check after retuning).
+- [ ] Closed loop in SITL vs `reference_x500.csv` for S2 at 90°.
+- [ ] Saturation never active, or reported where it is.
+- [ ] Identical outer loop, schedule and seeds for the four controllers.
+- [ ] Figures in the paper style; tables with the Sec. 9 metrics.
+- [ ] Video per `video/STYLE.md`, narration numbers equal to the tables.
+- [ ] Repo builds from a clean clone with the README instructions.
+
+## 10. Open questions
+
+1. *(SPEC 15.1)* QFTSMC saturation in SITL — *TBD after S2 runs*.
+2. *(SPEC 15.2)* Largest feasible S2 angle — *TBD*.
