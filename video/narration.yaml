@@ -15,13 +15,14 @@ shots:
   text: Under the same schedule, the native cascade recovers in 0.33 seconds, the PD in 0.40, and the sliding-mode controller
     in 0.24, but with a torque total variation 15.7 times larger.
 - id: s2
-  text: Released at 90 degrees of roll, the vehicle is level in 0.84 seconds, losing 14.1 metres of altitude. The gain condition
+  text: Released at 90 degrees of roll, the vehicle is level in 0.86 seconds, losing 14.1 metres of altitude. The gain condition
     of Theorem 1 holds for this initial set.
 - id: s3
-  text: On a figure-eight with a six-second period, the attitude tracking error stays below 0.537, versus 0.473 for the native
-    cascade.
+  text: On a figure-eight with a six-second period, the RMS attitude tracking error is 0.053, versus 0.109 for the native
+    cascade, within the same torque budget.
 - id: s4
-  text: A 100 gram payload shifted ten centimetres off-centre is absorbed as a constant torque bias.
+  text: 'A 100 gram payload shifted ten centimetres off-centre is absorbed as a constant torque bias: without integral action
+    the proposed law settles 5.4 degrees off, which the position loop compensates.'
 - id: results
   text: In the hover scenario the proposed controller recovers fastest and the PD controller has the smoothest torque; the
     proposed controller recovers in 0.18 seconds with a torque total variation of 24.3 newton metres.

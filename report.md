@@ -189,11 +189,11 @@ inertia, ideal actuators, 1 kHz):
 
 | Quantity | SITL | Python reference |
 |---|---|---|
-| initial angle / `q0e(0)` (δ) | 90.4° / 0.704 | 90° / 0.707 |
-| `|Omega~(0)|` (ρ) | 0.23 rad/s | 0 |
-| `t_s` (5 % of the initial `|q_e|`) | 0.84 s | 1.00 s |
+| initial angle / `q0e(0)` (δ) | 90.5° / 0.704 | 90° / 0.707 |
+| `|Omega~(0)|` (ρ) | 0.22 rad/s | 0 |
+| `t_s` (5 % of the initial `|q_e|`) | 0.86 s | 1.00 s |
 | peak `|tau_i|` | 1.30 N m (saturated 0.8 % of samples) | 0.82 N m |
-| peak `|Omega|` | 3.25 rad/s | 2.49 rad/s |
+| peak `|Omega|` | 3.27 rad/s | 2.49 rad/s |
 | control / log rate | 236 Hz | 1000 Hz |
 
 Same qualitative shape (Fig. `fig_s2_90.pdf`, reference dashed). Gaps and their reasons:
@@ -202,78 +202,78 @@ hits the 1.3 N m component limit for the first samples (the reference peaks at 0
 axis); the initial rate is not exactly zero (ρ ≈ 0.2 rad/s left by the attain phase); motor
 time constants (12.5/25 ms), the allocator and the EKF2 delay add ≈80 ms of effective lag
 (Sec. 3.1), which shows as the slightly higher rate peak; the hover-linearized torque mapping
-over-delivers roll by ≈20 %. The settling time is nevertheless 0.84 s vs 1.00 s.
+over-delivers roll by ≈20 %. The settling time is nevertheless 0.86 s vs 1.00 s.
 
 **S2: recovery from 90° roll**
 
 | Metric | Proposed | PX4 native | PD | QFTSMC | QFTSMC (b.l.) |
 |---|---|---|---|---|---|
 | δ = q0e(0) | **0.704** | 0.705 | 0.704 | 0.737 | 0.735 |
-| ρ = |Ω(0)| [rad/s] | **0.230** | 0.397 | 0.245 | 0.252 | 0.249 |
-| t_s (5 %) [s] | 0.84 | **0.65** | 1.02 | 0.91 | 0.90 |
-| t_s (|q_e| < 0.05) [s] | 0.792 | **0.596** | 0.868 | 0.844 | 0.836 |
-| |q_v|_L1 | 0.2848 | **0.2191** | 0.2313 | 0.2712 | 0.2709 |
-| ITAE | 0.0873 | **0.0585** | 0.0672 | 0.0779 | 0.0769 |
-| |Ω|_max [rad/s] | **3.252** | 4.296 | 4.766 | 3.351 | 3.333 |
-| |Ω|_L2² | 3.3728 | 4.9825 | 6.4056 | **2.9143** | 2.9377 |
-| |q_v(T)| | 0.0292 | 0.0132 | 0.0168 | 0.0020 | **0.0019** |
+| ρ = |Ω(0)| [rad/s] | **0.216** | 0.397 | 0.245 | 0.252 | 0.249 |
+| t_s (5 %) [s] | 0.86 | **0.65** | 1.02 | 0.91 | 0.90 |
+| t_s (|q_e| < 0.05) [s] | 0.808 | **0.596** | 0.868 | 0.844 | 0.836 |
+| |q_v|_L1 | 0.2863 | **0.2191** | 0.2313 | 0.2712 | 0.2709 |
+| ITAE | 0.0879 | **0.0585** | 0.0672 | 0.0779 | 0.0769 |
+| |Ω|_max [rad/s] | **3.273** | 4.296 | 4.766 | 3.351 | 3.333 |
+| |Ω|_L2² | 3.3736 | 4.9825 | 6.4056 | **2.9143** | 2.9377 |
+| |q_v(T)| | 0.0299 | 0.0132 | 0.0168 | 0.0020 | **0.0019** |
 | |τ|_max [N m] | 1.300 | 1.825 | **0.952** | 0.956 | 0.981 |
-| |τ|_L1 [N m s] | **0.274** | 0.283 | 0.278 | 0.488 | 0.379 |
-| |τ|_L2² [N²m²s] | **0.0994** | 0.1483 | 0.1136 | 0.1770 | 0.1248 |
-| TV(τ) [N m] | **1.99** | 4.93 | 2.94 | 20.76 | 11.41 |
-| |d/dt τ|_max [N m/s] | **23.3** | 481.7 | 247.6 | 89.2 | 66.3 |
-| altitude loss [m] | 14.13 | 14.00 | **13.85** | 18.17 | 17.75 |
+| |τ|_L1 [N m s] | **0.276** | 0.283 | 0.278 | 0.488 | 0.379 |
+| |τ|_L2² [N²m²s] | **0.1018** | 0.1483 | 0.1136 | 0.1770 | 0.1248 |
+| TV(τ) [N m] | 3.30 | 4.93 | **2.94** | 20.76 | 11.41 |
+| |d/dt τ|_max [N m/s] | 342.1 | 481.7 | 247.6 | 89.2 | **66.3** |
+| altitude loss [m] | 14.11 | 14.00 | **13.85** | 18.17 | 17.75 |
 | saturation [%] | 0.8 | **0.0** | **0.0** | 0.8 | **0.0** |
 
 **S2: recovery from 120° roll**
 
 | Metric | Proposed | PX4 native | PD | QFTSMC |
 |---|---|---|---|---|
-| δ = q0e(0) | 0.501 | **0.500** | 0.505 | 0.536 |
-| ρ = |Ω(0)| [rad/s] | **0.313** | 0.397 | 0.437 | 0.414 |
+| δ = q0e(0) | 0.500 | **0.500** | 0.505 | 0.536 |
+| ρ = |Ω(0)| [rad/s] | **0.246** | 0.397 | 0.437 | 0.414 |
 | t_s (5 %) [s] | 0.92 | **0.67** | 1.01 | 1.02 |
-| t_s (|q_e| < 0.05) [s] | 0.896 | **0.648** | 0.968 | 0.992 |
-| |q_v|_L1 | 0.3962 | **0.3117** | 0.3219 | 0.3951 |
-| ITAE | 0.1281 | **0.0792** | 0.0915 | 0.1277 |
-| |Ω|_max [rad/s] | **3.745** | 4.457 | 5.369 | 3.977 |
-| |Ω|_L2² | 5.3535 | 7.3856 | 9.4509 | **4.8088** |
-| |q_v(T)| | 0.0337 | 0.0103 | 0.0225 | **0.0042** |
+| t_s (|q_e| < 0.05) [s] | 0.900 | **0.648** | 0.968 | 0.992 |
+| |q_v|_L1 | 0.3941 | **0.3117** | 0.3219 | 0.3951 |
+| ITAE | 0.1263 | **0.0792** | 0.0915 | 0.1277 |
+| |Ω|_max [rad/s] | **3.774** | 4.457 | 5.369 | 3.977 |
+| |Ω|_L2² | 5.3761 | 7.3856 | 9.4509 | **4.8088** |
+| |q_v(T)| | 0.0341 | 0.0103 | 0.0225 | **0.0042** |
 | |τ|_max [N m] | 1.300 | 1.844 | **0.811** | 1.121 |
 | |τ|_L1 [N m s] | 0.342 | 0.318 | **0.300** | 0.520 |
-| |τ|_L2² [N²m²s] | 0.1390 | 0.1654 | **0.1230** | 0.2084 |
-| TV(τ) [N m] | 3.50 | 5.11 | **2.88** | 17.17 |
-| |d/dt τ|_max [N m/s] | **173.1** | 482.7 | 221.3 | 178.9 |
-| altitude loss [m] | 18.82 | **18.28** | 18.79 | 22.48 |
-| saturation [%] | 1.7 | **0.0** | **0.0** | 3.2 |
+| |τ|_L2² [N²m²s] | 0.1401 | 0.1654 | **0.1230** | 0.2084 |
+| TV(τ) [N m] | 3.44 | 5.11 | **2.88** | 17.17 |
+| |d/dt τ|_max [N m/s] | 344.5 | 482.7 | 221.3 | **178.9** |
+| altitude loss [m] | 18.94 | **18.28** | 18.79 | 22.48 |
+| saturation [%] | 2.2 | **0.0** | **0.0** | 3.2 |
 
 **S2: recovery from 150° roll**
 
 | Metric | Proposed | PX4 native | PD | QFTSMC |
 |---|---|---|---|---|
-| δ = q0e(0) | 0.267 | 0.323 | 0.278 | **0.229** |
-| ρ = |Ω(0)| [rad/s] | **0.421** | 1.764 | 0.545 | 1.045 |
-| t_s (5 %) [s] | 1.00 | **0.80** | 1.08 | 1.11 |
-| t_s (|q_e| < 0.05) [s] | 0.996 | **0.788** | 1.068 | 1.104 |
-| |q_v|_L1 | 0.5135 | **0.4280** | 0.4623 | 0.5202 |
-| ITAE | 0.1797 | **0.1200** | 0.1437 | 0.1820 |
-| |Ω|_max [rad/s] | **3.906** | 4.430 | 5.778 | 4.767 |
-| |Ω|_L2² | **7.4807** | 9.1956 | 12.0693 | 8.1384 |
-| |q_v(T)| | 0.0359 | 0.0087 | 0.0270 | **0.0014** |
+| δ = q0e(0) | 0.258 | 0.323 | 0.278 | **0.229** |
+| ρ = |Ω(0)| [rad/s] | **0.170** | 1.764 | 0.545 | 1.045 |
+| t_s (5 %) [s] | 1.02 | **0.80** | 1.08 | 1.11 |
+| t_s (|q_e| < 0.05) [s] | 1.012 | **0.788** | 1.068 | 1.104 |
+| |q_v|_L1 | 0.5181 | **0.4280** | 0.4623 | 0.5202 |
+| ITAE | 0.1800 | **0.1200** | 0.1437 | 0.1820 |
+| |Ω|_max [rad/s] | **3.929** | 4.430 | 5.778 | 4.767 |
+| |Ω|_L2² | **7.5193** | 9.1956 | 12.0693 | 8.1384 |
+| |q_v(T)| | 0.0340 | 0.0087 | 0.0270 | **0.0014** |
 | |τ|_max [N m] | 1.300 | 2.683 | **0.615** | 1.139 |
-| |τ|_L1 [N m s] | 0.407 | 0.379 | **0.298** | 0.533 |
-| |τ|_L2² [N²m²s] | 0.1804 | 0.2890 | **0.1157** | 0.2333 |
-| TV(τ) [N m] | 3.76 | 6.33 | **1.85** | 11.68 |
-| |d/dt τ|_max [N m/s] | 356.6 | 547.2 | **6.8** | 359.8 |
-| altitude loss [m] | 26.19 | **18.51** | 26.06 | 25.74 |
-| saturation [%] | 2.7 | **0.0** | **0.0** | 0.3 |
+| |τ|_L1 [N m s] | 0.394 | 0.379 | **0.298** | 0.533 |
+| |τ|_L2² [N²m²s] | 0.1716 | 0.2890 | **0.1157** | 0.2333 |
+| TV(τ) [N m] | 3.56 | 6.33 | **1.85** | 11.68 |
+| |d/dt τ|_max [N m/s] | 337.8 | 547.2 | **6.8** | 359.8 |
+| altitude loss [m] | 24.60 | **18.51** | 26.06 | 25.74 |
+| saturation [%] | 2.8 | **0.0** | **0.0** | 0.3 |
 
 Reading: all four controllers recover from 150° within the window; the x500 torque budget
 is not the limit up to 150° (Sec. 7). The native cascade is the fastest (0.65 s at 90°) but
 it is not bound by the 1.3 N m budget of the custom controllers: its reconstructed peak torque
 is 1.82 N m at 90° and 2.68 N m at 150° (normalized command × allocator
 mapping), i.e. it uses the full motor authority, while the proposed law is clipped at 1.3 N m
-(saturation 0.8–2.7 % of the samples). Within the same budget the proposed
-law is the fastest at every angle (0.84 / 0.92 / 1.00 s vs PD 1.02 / 1.01 / 1.08 s and QFTSMC
+(saturation 0.8–2.8 % of the samples). Within the same budget the proposed
+law is the fastest at every angle (0.86 / 0.92 / 1.02 s vs PD 1.02 / 1.01 / 1.08 s and QFTSMC
 0.91 / 1.02 / 1.11 s) with the lowest rate peaks, and its torque is smooth (TV an order of
 magnitude below the raw QFTSMC). The barrier condition (59) holds for every (δ, ρ) measured
 (`k3 = 2` vs bounds ≤ 0.204). The boundary-layer QFTSMC (extra row at 90°)
@@ -353,8 +353,8 @@ a step roll torque bias of 0.098 N m plus 5 % more weight. Logs `logs/s4/`, figu
 | saturation [%] | **0.0** | **0.0** | **0.0** | 0.1 |
 
 Reading: the proposed law and the PD have no integral action, so the constant torque
-converges to a steady attitude offset `|q_e| ≈ 0.098/k3 = 0.049` (5.6°) for the proposed
-(k3 = 2) and 5.9° for the PD, which the position loop compensates with a 0.4 m lateral
+converges to a steady attitude offset `|q_e| ≈ 0.098/k3 = 0.049` (5.4° measured) for the proposed
+(k3 = 2) and 5.4° for the PD, which the position loop compensates with a 0.4 m lateral
 excursion; the "recovery" metric is therefore undefined for them (they settle on the new
 offset in ≈1 s). The native cascade integrates the bias away in ≈0.9 s; the sliding mode
 rejects it almost completely (0.8° peak) at the price of its chatter. This is the behaviour
@@ -495,8 +495,8 @@ variation with a 2.8° peak error, versus 17 N m and 1.7° for the native cascad
 ## 7. S2 angle limit
 
 Recovery from 150° roll (the largest angle requested) is feasible on the x500 with every
-controller: the proposed law saturates its 1.3 N m roll limit for 2.7 % of the samples and
-loses 26 m of altitude in the 1.5 s regulation window (fall while inverted at hover thrust),
+controller: the proposed law saturates its 1.3 N m roll limit for 2.8 % of the samples and
+loses 25 m of altitude in the 1.5 s regulation window (fall while inverted at hover thrust),
 landing safely from 50 m. Beyond 150° the limit is not the torque but the altitude: at 180°
 the thrust points down during the first ≈0.3 s. The theorem's hemisphere condition
 (`q0e(0) = δ > 0`) is also what keeps the test meaningful; 150° gives δ = 0.26 and the barrier

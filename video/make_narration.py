@@ -46,11 +46,15 @@ def main():
         r = s2["90"]["lipschitz"]
         n.append(dict(id="s2", text=f"Released at 90 degrees of roll, the vehicle is level in {num(r['ts_5pct'])} seconds, losing "
                       f"{num(r['alt_loss'],1)} metres of altitude. The gain condition of Theorem 1 holds for this initial set."))
-    if s3 and "6" in s3 and "lipschitz" in s3["6"] and "native" in s3["6"]:
-        r = s3["6"]
-        n.append(dict(id="s3", text=f"On a figure-eight with a six-second period, the attitude tracking error stays below "
-                      f"{num(r['lipschitz']['qv_peak'],3)}, versus {num(r['native']['qv_peak'],3)} for the native cascade."))
-    n.append(dict(id="s4", text="A 100 gram payload shifted ten centimetres off-centre is absorbed as a constant torque bias."))
+    key = "6_yawhold" if "6_yawhold" in s3 else "6"
+    if s3 and key in s3 and "native" in s3[key]:
+        r = s3[key]; prop = "lipschitz_ff1" if "lipschitz_ff1" in r else "lipschitz"
+        n.append(dict(id="s3", text=f"On a figure-eight with a six-second period, the RMS attitude tracking error is "
+                      f"{num(r[prop]['qv_rms'],3)}, versus {num(r['native']['qv_rms'],3)} for the native cascade, within the same torque budget."))
+    s4 = json.load(open(OUT / "s4_metrics.json")) if (OUT / "s4_metrics.json").exists() else {}
+    if "lipschitz" in s4:
+        n.append(dict(id="s4", text=f"A 100 gram payload shifted ten centimetres off-centre is absorbed as a constant torque bias: without "
+                      f"integral action the proposed law settles {num(s4['lipschitz']['qv_ss_deg'],1)} degrees off, which the position loop compensates."))
     if all(c in s1 for c in ["lipschitz", "native", "pd", "ftsmc"]):
         fastest = min(s1, key=lambda c: s1[c]["recovery_max"]); smooth = min(s1, key=lambda c: s1[c]["TV_tau"])
         if fastest == "lipschitz" and smooth == "lipschitz":

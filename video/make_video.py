@@ -39,6 +39,7 @@ FPS = 30
 W, H = ov.W, ov.H
 CTRL_DESC = {"lipschitz": ("Proposed", "Lipschitz quaternion feedback · Eq. (43)"),
              "native": ("PX4 native", "Attitude P + rate PID cascade · default x500 gains"),
+             "lipschitz_ff1": ("Proposed", "Lipschitz quaternion feedback · Eq. (43), dΩ_d = 0"),
              "pd": ("PD", "Quaternion / geometric PD · same torque budget"),
              "ftsmc": ("QFTSMC", "Quaternion fixed-time sliding mode · raw sign")}
 
@@ -237,7 +238,8 @@ def clip_frames(mp4: Path, t_sim_rec_start: float, t_from: float, t_to: float, s
 
 def flight_shot(shot: Shot, meta, first_seen: set):
     s = shot.spec; scenario = s["scenario"]; ctrl = s["controller"]
-    names = [f"{ctrl}_{a}" for a in s["angles"]] if "angles" in s else [ctrl + (f"_T{s['period']}" if "period" in s else "")]
+    suffix = (f"_T{s['period']}" if "period" in s else "") + ("_yawhold" if s.get("yawhold") else "")
+    names = [f"{ctrl}_{a}" for a in s["angles"]] if "angles" in s else [ctrl + suffix]
     camera = "follow" if scenario in ("s2", "s3") else "tripod"
     a, b = s["window"]; speed = float(s.get("speed", 1.0))
     show_lt = ctrl not in first_seen; first_seen.add(ctrl)
@@ -255,9 +257,9 @@ def flight_shot(shot: Shot, meta, first_seen: set):
             elif kind == "tau":
                 sig = {ctrl: (d["t_tau"], np.linalg.norm(d["tau"], axis=1))}
             elif kind == "qe4":
-                for c in ["lipschitz", "native", "pd", "ftsmc"]:
+                for c in ["lipschitz_ff1" if ctrl == "lipschitz_ff1" else "lipschitz", "native", "pd", "ftsmc"]:
                     try:
-                        dd = npz(scenario, name.replace(ctrl, c)); sig[c] = (dd["t"], dd["qv"])
+                        dd = npz(scenario, name.replace(ctrl, c, 1)); sig[c] = (dd["t"], dd["qv"])
                     except FileNotFoundError:
                         pass
             pip_pngs.append(render_pip(sig, kind, a, b, OUT / f"pip_{shot.id}_{name}_{kind}.png"))

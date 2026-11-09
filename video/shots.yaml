@@ -78,8 +78,9 @@ shots:
   - id: s3
     kind: flight
     scenario: s3
-    controller: lipschitz
+    controller: lipschitz_ff1     # the recommended setting on a position-loop reference (report.md dev. 15)
     period: 6
+    yawhold: true                 # yaw held: the clean tilt-tracking comparison (dev. 13)
     window: [0.0, 12.0]
     pip: ["qe4"]
   - id: s4
