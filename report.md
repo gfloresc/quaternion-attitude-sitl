@@ -285,7 +285,13 @@ SPEC candidates, bounded by the torque budget at 90° (Sec. 5).
     machine; recordings use the server-side `CameraVideoRecorder` on camera sensors at
     30 fps (not 60), a fixed tripod for S1/S4 and an eased follow rig for S2 (a tripod cannot
     frame a 20 m fall from 50 m) and S3. Logos are not in the pack: placeholder boxes.
-12. **Disturbance yaw scaling.** The paper's pulse vectors scaled by 0.0375 would give
+12. **EKF attitude bias.** In hover the EKF2 attitude (what every controller acts on) carries a
+    1.3–1.9° tilt bias with respect to the Gazebo ground truth (0.1°), from the gz IMU
+    accelerometer bias model (`logs/s2/lipschitz_90.ulg`: EKF tilt 1.54° mean vs truth 0.10°
+    over 20 s of hover). All attitude errors in the tables are the controller's error vs its
+    setpoint (estimated attitude), as in flight; the position loop absorbs the bias. The
+    hover "settled" check of the runners therefore uses a 5° tilt bound.
+13. **Disturbance yaw scaling.** The paper's pulse vectors scaled by 0.0375 would give
     0.375 N m of yaw, twice the yaw authority; the yaw components are scaled by 0.01
     (≈50 % of the yaw authority) instead (`scenarios/disturbance.yaml`).
 
