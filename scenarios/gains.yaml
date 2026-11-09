@@ -13,6 +13,8 @@ common:
   MC_QA_FF_MODE: 2         # Omega_d and dOmega_d by filtered differentiation of q_d
   MC_QA_WD_CUT: 20.0
   MC_QA_WDD_CUT: 20.0
+  MC_QA_WD_MAX: 6.0        # setpoint changes faster than this are steps, not velocities
+  MC_QA_TAU_MAX_Y: 0.19    # yaw torque saturation [N m] = x500 yaw authority at hover
   SDLOG_PROFILE: 17        # default + high-rate topics (full-rate attitude/rates/torque)
   SDLOG_MODE: 1            # log from boot
 

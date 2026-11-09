@@ -303,10 +303,13 @@ async def wait_state(state: State, timeout: float = 30):
             raise TimeoutError("telemetry not flowing")
 
 
-async def offboard_takeoff(drone: System, state: State, alt: float, yaw_deg: float = 0.0,
+async def offboard_takeoff(drone: System, state: State, alt: float, yaw_deg: float | None = None,
                            settle_s: float = 3.0, timeout: float = 60.0):
     """Arm, start offboard with a position setpoint straight above the pad, climb to alt
-    [m, positive up] and wait until speed < 0.15 m/s and tilt < 1 deg for settle_s."""
+    [m, positive up] and wait until speed < 0.15 m/s and tilt < 1 deg for settle_s.
+    yaw_deg None keeps the current heading (the gz model spawns facing east = NED yaw 90 deg)."""
+    if yaw_deg is None:
+        yaw_deg = state.att.yaw_deg
     sp = PositionNedYaw(0.0, 0.0, -alt, yaw_deg)
     await drone.offboard.set_position_ned(PositionNedYaw(0.0, 0.0, 0.0, yaw_deg))
     await drone.action.arm()

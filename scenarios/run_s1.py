@@ -21,9 +21,9 @@ async def fly(a, gz: GzLink, info: dict):
     state = State()
     task = asyncio.ensure_future(state.run(drone))
     await wait_state(state)
-    await offboard_takeoff(drone, state, a.alt, yaw_deg=0.0, settle_s=4.0)
+    await offboard_takeoff(drone, state, a.alt, yaw_deg=None, settle_s=4.0)
     # hover 3 s clean, then the schedule
-    await hold_position(drone, state, 3.0, yaw_deg=0.0)
+    await hold_position(drone, state, 3.0)
     sched = yaml.safe_load(open(a.schedule))
     info["t_wall_schedule"] = time.time()
     gz.publish_schedule(sched)

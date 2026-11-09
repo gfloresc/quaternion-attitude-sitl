@@ -127,7 +127,31 @@ Branch `feature/quat-lipschitz-att` (base `v1.17.0`):
 
 All conditions hold. Final SITL gains: *TBD* (written back to `make_reference.py::cfg_x500()` if changed).
 
-## 6. Scenarios, tables, figures — *TBD*
+## 6. Scenarios, tables, figures
+
+### 6.1 S2 at 90°, proposed controller vs `reference_x500.csv` (checklist item 3, first run)
+
+Method: hover at 50 m (offboard), tilt to 90° roll with the native cascade at low
+thrust (not part of the experiment), then at the step `MC_ATT_CTRL_SEL` selects the
+controller under test and the setpoint goes to level with thrust = hover (0.728);
+`Omega_d = dOmega_d = 0` during the recovery (setpoint step detected by `MC_QA_WD_MAX`).
+
+| Quantity | SITL (`logs/s2/lipschitz_90.ulg`) | Python reference |
+|---|---|---|
+| initial angle / `q0e(0)` (delta) | 89.9° / 0.708 | 90° / 0.707 |
+| `|Omega~(0)|` (rho) | 0.19 rad/s | 0 |
+| `t_s` (|q_e| < 0.05) | 0.81 s | 1.00 s |
+| peak `|tau_i|` | 1.30 N m (roll, saturated 3 samples at the step) | 0.82 N m |
+| peak `|Omega~|` | 3.27 rad/s | 2.49 rad/s |
+| altitude loss during the regulation window | 20.2 m (includes the fall started while tilting) | — |
+| control/log rate | 243 Hz (IMU 250 Hz) | 1 kHz |
+
+Same qualitative shape (`analysis/compare_s2.py` figure). Gaps: the SITL run starts with
+`rho = 0.19` and the whole error on one axis (roll) instead of [1,1,1]/sqrt(3), so the
+roll torque hits the 1.3 N m saturation for 3 samples and the peak rate is higher; a small
+residual (|q_e| ≈ 0.02) remains from rotor drag moments at the lateral speed gained while
+tilted (no integrator in the law, as specified). Other scenarios: *TBD*.
+
 
 ## 7. S2 angle limit — *TBD*
 
@@ -138,7 +162,9 @@ All conditions hold. Final SITL gains: *TBD* (written back to `make_reference.py
    substitute. Swap the preamble line in `analysis/figstyle.py` to `newtx` when the
    package is available.
 2. **law_check hemisphere.** See Sec. 2: the reference CSV is unflipped, the flight code flips.
-3. **Allocator geometry.** PX4's `4001_gz_x500` CA geometry is not the physical geometry
+3. **Yaw torque saturation.** The x500 yaw authority at hover is ≈0.19 N m, ten times less than roll/pitch, while the laws are isotropic; all three custom modules saturate the yaw torque at `MC_QA_TAU_MAX_Y = 0.19` N m (component-wise saturation is allowed by SPEC Sec. 3; it is logged). Without it a 90° yaw step saturated the allocator for seconds.
+4. **Logger buffer.** PX4 v1.17.0 truncates the `estimator_status_flags` format (ULog unreadable by pyulog); the branch enlarges the buffer.
+5. **Allocator geometry.** PX4's `4001_gz_x500` CA geometry is not the physical geometry
    (Sec. 3.1); the native controller is kept with its defaults as required, and the
    mapping is measured instead of corrected.
 
@@ -146,7 +172,7 @@ All conditions hold. Final SITL gains: *TBD* (written back to `make_reference.py
 
 - [x] `law_check.csv` reproduced to float precision by the C++ module.
 - [x] Gains satisfy Sec. 4 and (59) for each scenario; numbers printed (Sec. 5; re-check after retuning).
-- [ ] Closed loop in SITL vs `reference_x500.csv` for S2 at 90°.
+- [x] Closed loop in SITL vs `reference_x500.csv` for S2 at 90° (Sec. 6.1; repeat after any retune).
 - [ ] Saturation never active, or reported where it is.
 - [ ] Identical outer loop, schedule and seeds for the four controllers.
 - [ ] Figures in the paper style; tables with the Sec. 9 metrics.

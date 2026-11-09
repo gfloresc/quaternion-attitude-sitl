@@ -23,16 +23,13 @@ from metrics import settling_time  # noqa: E402  (same definition as the paper)
 
 
 def find_step(t_sp, q_sp, angle_deg):
-    """Index of the first setpoint sample at level after the setpoint held ~angle."""
-    ang = np.degrees(2 * np.arccos(np.clip(np.abs(q_sp[:, 0]), 0, 1)))
-    big = ang > 0.6 * angle_deg
-    if not big.any():
+    """Index of the first setpoint sample back at level after the setpoint held the roll angle."""
+    w, x, y, z = q_sp.T
+    roll = np.degrees(np.arctan2(2 * (w * x + y * z), 1 - 2 * (x * x + y * y)))
+    big = np.where(np.abs(roll) > 0.7 * abs(angle_deg))[0]
+    if len(big) == 0:
         raise RuntimeError("no large-angle setpoint found")
-    i_big = np.where(big)[0]
-    after = np.where((~big) & (np.arange(len(ang)) > i_big[0]))[0]
-    if len(after) == 0:
-        raise RuntimeError("setpoint never returned to level")
-    return after[0]
+    return big[-1] + 1
 
 
 def analyze(ulg, angle_deg, window=4.0, qv_tol=0.05):
@@ -43,6 +40,11 @@ def analyze(ulg, angle_deg, window=4.0, qv_tol=0.05):
     k = find_step(t_sp, q_sp, angle_deg)
     t0 = t_sp[k]
     q_d = q_sp[k]  # level setpoint held during the recovery
+    # the regulation window ends when the setpoint changes again (braking / position hold)
+    qe_sp = quat_error(q_sp[k:], np.tile(q_d, (len(q_sp) - k, 1)))
+    moved = np.where(principal_angle(qe_sp) > np.radians(3.0))[0]
+    if len(moved):
+        window = min(window, t_sp[k + moved[0]] - t0)
     # resample attitude on the gyro time base within the window
     m = (t_w >= t0 - 0.02) & (t_w <= t0 + window)
     t = t_w[m]; W = w[m]
@@ -64,7 +66,7 @@ def analyze(ulg, angle_deg, window=4.0, qv_tol=0.05):
     sat = 0
     if L.has("quat_att_control_status"):
         st = L.status(); ms = (st["t"] >= t0) & (st["t"] <= t0 + window); sat = int(st["saturated"][ms].sum())
-    res = dict(ulog=str(ulg), t_step=float(t0), delta_q0e=float(delta), angle0_deg=float(np.degrees(2 * np.arccos(np.clip(abs(delta), 0, 1)))),
+    res = dict(ulog=str(ulg), t_step=float(t0), window_s=float(window), delta_q0e=float(delta), angle0_deg=float(np.degrees(2 * np.arccos(np.clip(abs(delta), 0, 1)))),
                rho_rad_s=float(rho), ts_5pct_s=float(ts), peak_tau_i=float(np.abs(tau_w).max()),
                peak_tau_axes=np.abs(tau_w).max(axis=0).tolist(), peak_rate=float(wn.max()),
                alt_loss_m=float(alt_loss), saturated_samples=sat, qv_final=float(qv[-1]),
@@ -104,7 +106,7 @@ def main():
     for k in ["angle0_deg", "delta_q0e", "rho_rad_s", "ts_5pct_s", "peak_tau_i", "peak_rate", "qv_final"]:
         print(f"{k:22s} {res[k]:12.4f} {ref[k]:12.4f}")
     print(f"{'peak_tau_axes':22s} {np.round(res['peak_tau_axes'],3)}  {np.round(ref['peak_tau_axes'],3)}")
-    print(f"altitude loss {res['alt_loss_m']:.2f} m, saturated samples {res['saturated_samples']}, log rate {res['rate_hz']:.0f} Hz, step at t={res['t_step']:.2f} s")
+    print(f"altitude loss {res['alt_loss_m']:.2f} m (regulation window {res['window_s']:.2f} s), saturated samples {res['saturated_samples']}, log rate {res['rate_hz']:.0f} Hz, step at t={res['t_step']:.2f} s")
     out = ulg.with_name(ulg.stem + "_s2cmp.json")
     json.dump(dict(sitl=res, reference=ref), open(out, "w"), indent=2)
     png = a.png or str(ulg.with_name(ulg.stem + "_s2cmp.png"))
