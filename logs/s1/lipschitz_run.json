@@ -14,6 +14,8 @@
     "MC_QA_FF_MODE": 2,
     "MC_QA_WD_CUT": 20.0,
     "MC_QA_WDD_CUT": 20.0,
+    "MC_QA_WD_MAX": 6.0,
+    "MC_QA_TAU_MAX_Y": 0.19,
     "SDLOG_PROFILE": 17,
     "SDLOG_MODE": 1,
     "MC_ATT_CTRL_SEL": 1,
@@ -24,6 +26,6 @@
     "MC_QL_B": 0.05,
     "MC_QL_TAU_MAX": 1.3
   },
-  "t_wall_schedule": 1794215303.4400334,
+  "t_wall_schedule": 1794225153.4133637,
   "ulog": "/home/gera/Projects/quaternion-attitude-sitl/logs/s1/lipschitz.ulg"
 }
