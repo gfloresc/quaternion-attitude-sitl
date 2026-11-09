@@ -59,8 +59,11 @@ class SimSession:
         self.env = dict(os.environ)
         self.env["GZ_SIM_SYSTEM_PLUGIN_PATH"] = str(BUILD / "src/modules/simulation/gz_plugins") + ":" + \
             self.env.get("GZ_SIM_SYSTEM_PLUGIN_PATH", "")
-        self.env["GZ_SIM_RESOURCE_PATH"] = f"{PX4_DIR}/Tools/simulation/gz/models:{WORLDS}:" + \
+        MODELS = ROOT / "scenarios" / "models"   # project models (x500_wind*), outside the PX4-gazebo-models submodule
+        self.env["GZ_SIM_RESOURCE_PATH"] = f"{PX4_DIR}/Tools/simulation/gz/models:{MODELS}:{WORLDS}:" + \
             self.env.get("GZ_SIM_RESOURCE_PATH", "")
+        # PX4 spawns file://${PX4_GZ_MODELS}/<model>/model.sdf: point it at the directory holding the model
+        self.env["PX4_GZ_MODELS"] = str(MODELS if (MODELS / model).exists() else PX4_DIR / "Tools/simulation/gz/models")
         self.env["GZ_SIM_SERVER_CONFIG_PATH"] = str(PX4_DIR / "src/modules/simulation/gz_bridge/server.config")
         self.env["GZ_IP"] = "127.0.0.1"
 
