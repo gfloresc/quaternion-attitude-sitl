@@ -1,0 +1,8 @@
+# Wind run (SPEC Sec. 7, "additionally, one run with Gazebo wind"): no deterministic torque
+# schedule; the disturbance is the WindEffects system of worlds/quat_att_wind.sdf (mean
+# 5 2 0 m/s with sinusoidal and Gaussian variations) acting on the x500_wind model
+# (enable_wind on base_link).  Non-deterministic: reported separately from S1.
+#   python3 scenarios/run_s1.py --controller C --world quat_att_wind --model x500_wind --schedule scenarios/wind.yaml --outdir s1_wind
+bias: [0.0, 0.0, 0.0]
+pulses: []
+duration: 20.0

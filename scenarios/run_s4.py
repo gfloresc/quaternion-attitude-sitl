@@ -46,6 +46,7 @@ def main():
     ap.add_argument("--schedule", default=str(ROOT / "scenarios/payload.yaml"))
     ap.add_argument("--alt", type=float, default=2.0)
     ap.add_argument("--world", default="quat_att")
+    ap.add_argument("--model", default="x500", help="gz model / PX4 airframe suffix (x500, x500_wind)")
     ap.add_argument("--tag", default="")
     ap.add_argument("--gui", action="store_true")
     ap.add_argument("--record", action="store_true", help="record the tripod/follow cameras (uses the <world>_cam world)")
@@ -56,8 +57,8 @@ def main():
     name = a.controller + (f"_{a.tag}" if a.tag else "")
     out = ROOT / "logs" / "s4"
     out.mkdir(parents=True, exist_ok=True)
-    sim = SimSession(world=a.world, headless=not a.gui, boot_params=controller_params(a.controller))
-    info = {"scenario": "s4", "controller": a.controller, "schedule": a.schedule, "alt": a.alt, "world": a.world}
+    sim = SimSession(world=a.world, model=a.model, headless=not a.gui, boot_params=controller_params(a.controller))
+    info = {"scenario": "s4", "controller": a.controller, "schedule": a.schedule, "alt": a.alt, "world": a.world, "model": a.model}
     sim.start(out / f"{name}_sim")
     gz = GzLink(world=a.world)
     try:

@@ -28,7 +28,7 @@ def run(cmd, log_name):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--scenarios", nargs="+", default=["s1", "s2", "s3", "s4"])
+    ap.add_argument("--scenarios", nargs="+", default=["s1", "s2", "s3", "s4", "wind"])
     ap.add_argument("--controllers", nargs="+", default=CTRLS)
     ap.add_argument("--angles", nargs="+", type=int, default=[90, 120, 150])
     ap.add_argument("--periods", nargs="+", type=int, default=[6, 4])
@@ -49,6 +49,10 @@ def main():
         for per in a.periods:
             for c in a.controllers:
                 jobs.append((py + [str(ROOT / "scenarios/run_s3.py"), "--controller", c, "--period", str(per)] + rec, ROOT / f"logs/s3/{c}_T{per}.ulg"))
+    if "wind" in a.scenarios:
+        for c in a.controllers:
+            jobs.append((py + [str(ROOT / "scenarios/run_s1.py"), "--controller", c, "--world", "quat_att_wind", "--model", "x500_wind",
+                               "--schedule", str(ROOT / "scenarios/wind.yaml"), "--outdir", "s1_wind"], ROOT / f"logs/s1_wind/{c}.ulg"))
     if "s4" in a.scenarios and (ROOT / "scenarios/run_s4.py").exists():
         for c in a.controllers:
             jobs.append((py + [str(ROOT / "scenarios/run_s4.py"), "--controller", c] + rec, ROOT / f"logs/s4/{c}.ulg"))
