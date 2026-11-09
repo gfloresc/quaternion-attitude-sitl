@@ -16,3 +16,8 @@ __pycache__/
 .venv/
 tools/bin/
 *.swp
+# run outputs: videos and per-run sim logs are not versioned (ULogs neither, see above);
+# the small run JSONs and applied-wrench CSVs are kept for reproducibility
+logs/**/*.mp4
+logs/**/*_sim/
+analysis/out/*.npz
