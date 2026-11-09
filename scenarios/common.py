@@ -404,19 +404,19 @@ async def offboard_takeoff(drone: System, state: State, alt: float, yaw_deg: flo
     except OffboardError as e:
         raise RuntimeError(f"offboard start failed: {e._result.result}")
     await drone.offboard.set_position_ned(sp)
-    t0 = time.time(); t_ok = None
+    t0 = state.t_sim; t_ok = None   # simulation time: robust to a real-time factor < 1 while recording
     while True:
         await asyncio.sleep(0.1)
         err = abs(-state.pos.position.down_m - alt)
-        ok = err < 0.15 and state.speed < 0.15 and state.tilt_deg < 1.0
+        ok = err < 0.15 and state.speed < 0.15 and state.tilt_deg < 1.5
         if ok and t_ok is None:
-            t_ok = time.time()
+            t_ok = state.t_sim
         if not ok:
             t_ok = None
-        if t_ok and time.time() - t_ok > settle_s:
+        if t_ok and state.t_sim - t_ok > settle_s:
             break
-        if time.time() - t0 > timeout:
-            raise TimeoutError(f"takeoff/settle timeout (alt err {err:.2f}, speed {state.speed:.2f})")
+        if state.t_sim - t0 > timeout:
+            raise TimeoutError(f"takeoff/settle timeout (alt err {err:.2f}, speed {state.speed:.2f}, tilt {state.tilt_deg:.2f})")
     log(f"hover settled at {-state.pos.position.down_m:.2f} m")
 
 
@@ -427,7 +427,7 @@ async def hold_position(drone: System, state: State, seconds: float, yaw_deg: fl
     await sim_sleep(state, seconds)
 
 
-async def land_and_disarm(drone: System, state: State, timeout: float = 90.0):
+async def land_and_disarm(drone: System, state: State, timeout: float = 240.0):
     try:
         await drone.offboard.stop()
     except OffboardError:

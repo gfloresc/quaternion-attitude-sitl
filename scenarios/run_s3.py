@@ -35,11 +35,18 @@ async def fly(a, info, gz=None, out_dir=None, name=None):
     await apply_controller(drone, a.controller)
     state = State(); task = asyncio.ensure_future(state.run(drone)); await wait_state(state)
     await offboard_takeoff(drone, state, a.alt, yaw_deg=None, settle_s=4.0)
-    yaw0 = state.att.yaw_deg
     p0 = state.pos.position
     cx, cy, cz = p0.north_m, p0.east_m, p0.down_m
     A, B = 2.0, 1.0            # half-width, half-height: 4 m x 2 m figure
     T = a.period
+    # yaw reference = heading of the (unscaled) trajectory velocity, rate-limited to
+    # --yaw-rate deg/s: the lemniscate heading turns ~180 deg at each end within ~T/6, which
+    # exceeds the yaw authority of every controller on the x500; the limiter is part of the
+    # reference and identical for all controllers (see report.md)
+    _, (vx0, vy0), _ = lemniscate(0.0, A, B, T)
+    yaw0 = math.degrees(math.atan2(vy0, vx0))
+    await drone.offboard.set_position_ned(PositionNedYaw(cx, cy, cz, yaw0))
+    await sim_sleep(state, 3.0)   # align the heading before the figure starts
     t_ramp = T                 # one lap to ramp the amplitude up and down
     t_rec = a.laps * T
     t_total = 2 * t_ramp + t_rec
@@ -52,6 +59,7 @@ async def fly(a, info, gz=None, out_dir=None, name=None):
     info["t_wall_start"] = time.time()
     info["t_sim_start"] = t_start
     last_yaw = yaw0
+    tau_prev = 0.0
     dt = 0.02
     while True:
         tau = state.t_sim - t_start
@@ -64,9 +72,12 @@ async def fly(a, info, gz=None, out_dir=None, name=None):
         else:
             s = 0.5 - 0.5 * math.cos(math.pi * (t_total - tau) / t_ramp)
         (px, py), (vx, vy), _ = lemniscate(tau, A * s, B * s, T)
-        speed = math.hypot(vx, vy)
-        if speed > 0.3:
-            last_yaw = math.degrees(math.atan2(vy, vx))
+        _, (vxu, vyu), _ = lemniscate(tau, A, B, T)          # unscaled: heading defined for s -> 0
+        yaw_des = math.degrees(math.atan2(vyu, vxu))
+        dyaw = (yaw_des - last_yaw + 180.0) % 360.0 - 180.0
+        dt_sim = max(0.0, tau - tau_prev); tau_prev = tau
+        step = a.yaw_rate * dt_sim
+        last_yaw = (last_yaw + max(-step, min(step, dyaw)) + 180.0) % 360.0 - 180.0
         yaw = last_yaw
         await drone.offboard.set_position_velocity_ned(
             PositionNedYaw(cx + px, cy + py, cz, yaw), VelocityNedYaw(vx, vy, 0.0, 0.0))
@@ -90,6 +101,7 @@ def main():
     ap.add_argument("--period", type=float, default=6.0)
     ap.add_argument("--laps", type=int, default=3)
     ap.add_argument("--alt", type=float, default=5.0)
+    ap.add_argument("--yaw-rate", type=float, default=120.0, help="rate limit of the yaw reference [deg/s]")
     ap.add_argument("--world", default="quat_att")
     ap.add_argument("--tag", default="")
     ap.add_argument("--gui", action="store_true")
@@ -100,7 +112,7 @@ def main():
     name = f"{a.controller}_T{int(round(a.period))}" + (f"_{a.tag}" if a.tag else "")
     out = ROOT / "logs" / "s3"; out.mkdir(parents=True, exist_ok=True)
     sim = SimSession(world=a.world, headless=not a.gui, boot_params=controller_params(a.controller))
-    info = {"scenario": "s3", "controller": a.controller, "period": a.period, "laps": a.laps, "alt": a.alt, "size_m": [4.0, 2.0]}
+    info = {"scenario": "s3", "controller": a.controller, "period": a.period, "laps": a.laps, "alt": a.alt, "size_m": [4.0, 2.0], "yaw_rate_limit_deg_s": a.yaw_rate}
     sim.start(out / f"{name}_sim")
     gz = None
     if a.record:
