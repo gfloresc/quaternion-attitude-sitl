@@ -3,7 +3,7 @@
   "controller": "ftsmc",
   "schedule": "/home/gera/Projects/quaternion-attitude-sitl/scenarios/disturbance.yaml",
   "alt": 2.0,
-  "world": "quat_att",
+  "world": "quat_att_cam",
   "params": {
     "MC_QA_JXX": 0.021667,
     "MC_QA_JYY": 0.021667,
@@ -19,18 +19,28 @@
     "SDLOG_PROFILE": 17,
     "SDLOG_MODE": 1,
     "MC_ATT_CTRL_SEL": 3,
-    "MC_QSM_A1": 4.0,
+    "MC_QSM_A1": 3.0,
     "MC_QSM_A2": 1.5,
     "MC_QSM_P": 0.6,
     "MC_QSM_Q": 1.4,
     "MC_QSM_B1": 0.2,
-    "MC_QSM_B2": 0.1,
+    "MC_QSM_B2": 0.08,
     "MC_QSM_P1": 0.5,
     "MC_QSM_Q1": 1.5,
-    "MC_QSM_UPS": 0.2,
+    "MC_QSM_UPS": 0.15,
     "MC_QSM_PHI": 0.0,
     "MC_QSM_TAU_MAX": 1.3
   },
-  "t_wall_schedule": 1794225361.369816,
-  "ulog": "/home/gera/Projects/quaternion-attitude-sitl/logs/s1/ftsmc.ulg"
+  "t_wall_schedule": 1794227704.0212882,
+  "t_sim_schedule_approx": 30.971999999999998,
+  "ulog": "/home/gera/Projects/quaternion-attitude-sitl/logs/s1/ftsmc.ulg",
+  "recordings": [
+    {
+      "camera": "tripod",
+      "file": "/home/gera/Projects/quaternion-attitude-sitl/logs/s1/ftsmc_tripod.mp4",
+      "t_sim_start": 28.956,
+      "t_wall_start": 1794227698.4844885,
+      "t_sim_stop": 54.008
+    }
+  ]
 }

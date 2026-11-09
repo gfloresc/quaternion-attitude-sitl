@@ -6,43 +6,43 @@
   "thrust": 0.728,
   "overrides": {},
   "speed": 1.0,
-  "attain_s": 0.7360000000000042,
+  "attain_s": 0.7040000000000006,
   "state_at_step": {
-    "roll_deg": 90.30831146240234,
-    "pitch_deg": 0.10622827708721161,
-    "yaw_deg": 93.97146606445312,
+    "roll_deg": 90.62197875976562,
+    "pitch_deg": 0.19116027653217316,
+    "yaw_deg": 94.98709869384766,
     "rates_rad_s": [
-      -0.2281494140625,
-      -0.0017219166038557887,
-      -0.004475945606827736
+      -0.19690866768360138,
+      0.015003080479800701,
+      -0.0005689216777682304
     ],
-    "alt_m": 47.052528381347656,
+    "alt_m": 47.09436798095703,
     "q_wxyz": [
-      0.480347216129303,
-      0.4833136200904846,
-      0.5200761556625366,
-      0.5149711966514587
+      0.47604647278785706,
+      0.47949379682540894,
+      0.5248937010765076,
+      0.5176409482955933
     ]
   },
-  "t_wall_step": 1794226920.2386491,
-  "t_sim_step_approx": 41.76,
-  "alt_before_step_m": 50.04194641113281,
-  "alt_min_m": 32.845462799072266,
+  "t_wall_step": 1794240176.7545915,
+  "t_sim_step_approx": 41.943999999999996,
+  "alt_before_step_m": 50.039283752441406,
+  "alt_min_m": 33.03804016113281,
   "state_after_recover": {
-    "roll_deg": -3.258169412612915,
-    "pitch_deg": -0.31734105944633484,
-    "alt_m": 32.845462799072266,
-    "speed": 10.740537379330464
+    "roll_deg": -3.3928956985473633,
+    "pitch_deg": -0.16358719766139984,
+    "alt_m": 33.03804016113281,
+    "speed": 10.706605762006163
   },
-  "alt_after_brake_m": 26.51668357849121,
+  "alt_after_brake_m": 26.76140785217285,
   "ulog": "/home/gera/Projects/quaternion-attitude-sitl/logs/s2/lipschitz_90.ulg",
   "recordings": [
     {
-      "camera": "tripod",
-      "file": "/home/gera/Projects/quaternion-attitude-sitl/logs/s2/lipschitz_90_tripod.mp4",
-      "t_sim_start": 39.868,
-      "t_wall_start": 1794226915.486257,
-      "t_sim_stop": 44.56
+      "camera": "follow",
+      "file": "/home/gera/Projects/quaternion-attitude-sitl/logs/s2/lipschitz_90_follow.mp4",
+      "t_sim_start": 40.672,
+      "t_wall_start": 1794240173.0905032,
+      "t_sim_stop": 44.736
     }
   ]
 }

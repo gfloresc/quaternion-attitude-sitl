@@ -4,9 +4,9 @@
     {
       "camera": "follow",
       "file": "/home/gera/Projects/quaternion-attitude-sitl/logs/setup/setup_orbit_follow.mp4",
-      "t_sim_start": 24.988,
-      "t_wall_start": 1794227230.1821947,
-      "t_sim_stop": 32.976
+      "t_sim_start": 21.06,
+      "t_wall_start": 1794232879.7225127,
+      "t_sim_stop": 41.188
     }
   ]
 }

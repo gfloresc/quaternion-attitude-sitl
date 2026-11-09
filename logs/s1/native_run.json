@@ -3,7 +3,7 @@
   "controller": "native",
   "schedule": "/home/gera/Projects/quaternion-attitude-sitl/scenarios/disturbance.yaml",
   "alt": 2.0,
-  "world": "quat_att",
+  "world": "quat_att_cam",
   "params": {
     "MC_QA_JXX": 0.021667,
     "MC_QA_JYY": 0.021667,
@@ -20,6 +20,16 @@
     "SDLOG_MODE": 1,
     "MC_ATT_CTRL_SEL": 0
   },
-  "t_wall_schedule": 1794225282.4044254,
-  "ulog": "/home/gera/Projects/quaternion-attitude-sitl/logs/s1/native.ulg"
+  "t_wall_schedule": 1794227489.8989058,
+  "t_sim_schedule_approx": 30.735999999999997,
+  "ulog": "/home/gera/Projects/quaternion-attitude-sitl/logs/s1/native.ulg",
+  "recordings": [
+    {
+      "camera": "tripod",
+      "file": "/home/gera/Projects/quaternion-attitude-sitl/logs/s1/native_tripod.mp4",
+      "t_sim_start": 28.72,
+      "t_wall_start": 1794227484.2721899,
+      "t_sim_stop": 53.732
+    }
+  ]
 }

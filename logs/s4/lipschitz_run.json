@@ -1,0 +1,42 @@
+{
+  "scenario": "s4",
+  "controller": "lipschitz",
+  "schedule": "/home/gera/Projects/quaternion-attitude-sitl/scenarios/payload.yaml",
+  "alt": 2.0,
+  "world": "quat_att_cam",
+  "model": "x500",
+  "params": {
+    "MC_QA_JXX": 0.021667,
+    "MC_QA_JYY": 0.021667,
+    "MC_QA_JZZ": 0.04,
+    "MC_QA_TRQ_R": 3.3538,
+    "MC_QA_TRQ_P": 5.4176,
+    "MC_QA_TRQ_Y": 0.6725,
+    "MC_QA_FF_MODE": 2,
+    "MC_QA_WD_CUT": 20.0,
+    "MC_QA_WDD_CUT": 20.0,
+    "MC_QA_WD_MAX": 6.0,
+    "MC_QA_TAU_MAX_Y": 0.19,
+    "SDLOG_PROFILE": 17,
+    "SDLOG_MODE": 1,
+    "MC_ATT_CTRL_SEL": 1,
+    "MC_QL_K1": 0.05,
+    "MC_QL_K3": 2.0,
+    "MC_QL_K4": 0.35,
+    "MC_QL_KAPPA": 0.3,
+    "MC_QL_B": 0.05,
+    "MC_QL_TAU_MAX": 1.3
+  },
+  "t_wall_schedule": 1794235044.6510866,
+  "t_sim_schedule_approx": 30.291999999999998,
+  "ulog": "/home/gera/Projects/quaternion-attitude-sitl/logs/s4/lipschitz.ulg",
+  "recordings": [
+    {
+      "camera": "tripod",
+      "file": "/home/gera/Projects/quaternion-attitude-sitl/logs/s4/lipschitz_tripod.mp4",
+      "t_sim_start": 28.284,
+      "t_wall_start": 1794235039.3217657,
+      "t_sim_stop": 51.324
+    }
+  ]
+}

@@ -3,7 +3,7 @@
   "controller": "lipschitz",
   "schedule": "/home/gera/Projects/quaternion-attitude-sitl/scenarios/disturbance.yaml",
   "alt": 2.0,
-  "world": "quat_att",
+  "world": "quat_att_cam",
   "params": {
     "MC_QA_JXX": 0.021667,
     "MC_QA_JYY": 0.021667,
@@ -26,6 +26,16 @@
     "MC_QL_B": 0.05,
     "MC_QL_TAU_MAX": 1.3
   },
-  "t_wall_schedule": 1794225153.4133637,
-  "ulog": "/home/gera/Projects/quaternion-attitude-sitl/logs/s1/lipschitz.ulg"
+  "t_wall_schedule": 1794227383.4029624,
+  "t_sim_schedule_approx": 28.188,
+  "ulog": "/home/gera/Projects/quaternion-attitude-sitl/logs/s1/lipschitz.ulg",
+  "recordings": [
+    {
+      "camera": "tripod",
+      "file": "/home/gera/Projects/quaternion-attitude-sitl/logs/s1/lipschitz_tripod.mp4",
+      "t_sim_start": 26.14,
+      "t_wall_start": 1794227377.9765918,
+      "t_sim_stop": 51.192
+    }
+  ]
 }

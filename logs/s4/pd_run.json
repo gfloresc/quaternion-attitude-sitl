@@ -1,0 +1,39 @@
+{
+  "scenario": "s4",
+  "controller": "pd",
+  "schedule": "/home/gera/Projects/quaternion-attitude-sitl/scenarios/payload.yaml",
+  "alt": 2.0,
+  "world": "quat_att_cam",
+  "model": "x500",
+  "params": {
+    "MC_QA_JXX": 0.021667,
+    "MC_QA_JYY": 0.021667,
+    "MC_QA_JZZ": 0.04,
+    "MC_QA_TRQ_R": 3.3538,
+    "MC_QA_TRQ_P": 5.4176,
+    "MC_QA_TRQ_Y": 0.6725,
+    "MC_QA_FF_MODE": 2,
+    "MC_QA_WD_CUT": 20.0,
+    "MC_QA_WDD_CUT": 20.0,
+    "MC_QA_WD_MAX": 6.0,
+    "MC_QA_TAU_MAX_Y": 0.19,
+    "SDLOG_PROFILE": 17,
+    "SDLOG_MODE": 1,
+    "MC_ATT_CTRL_SEL": 2,
+    "MC_QPD_KQ": 1.0,
+    "MC_QPD_KW": 0.2,
+    "MC_QPD_TAU_MAX": 1.3
+  },
+  "t_wall_schedule": 1794235242.9023407,
+  "t_sim_schedule_approx": 30.412,
+  "ulog": "/home/gera/Projects/quaternion-attitude-sitl/logs/s4/pd.ulg",
+  "recordings": [
+    {
+      "camera": "tripod",
+      "file": "/home/gera/Projects/quaternion-attitude-sitl/logs/s4/pd_tripod.mp4",
+      "t_sim_start": 28.34,
+      "t_wall_start": 1794235237.4718688,
+      "t_sim_stop": 51.416
+    }
+  ]
+}
