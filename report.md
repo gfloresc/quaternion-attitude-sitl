@@ -187,16 +187,46 @@ tilted (no integrator in the law, as specified). Other scenarios: *TBD*.
 
 ## 8. Deviations from the SPEC (with reasons)
 
-1. **Figure fonts.** `newtxtext`/`newtxmath` are not installed and there is no sudo on
-   this machine; figures use `mathptmx` (Times text and math) as the closest available
-   substitute. Swap the preamble line in `analysis/figstyle.py` to `newtx` when the
-   package is available.
+1. **Figure fonts.** `newtxtext`/`newtxmath` are not installed and there is no sudo on this
+   machine; figures use `mathptmx` (Times text and math) as the closest available
+   substitute (`analysis/figstyle.py`, set `NEWTX=1` when the packages are available).
 2. **law_check hemisphere.** See Sec. 2: the reference CSV is unflipped, the flight code flips.
-3. **Yaw torque saturation.** The x500 yaw authority at hover is ≈0.19 N m, ten times less than roll/pitch, while the laws are isotropic; all three custom modules saturate the yaw torque at `MC_QA_TAU_MAX_Y = 0.19` N m (component-wise saturation is allowed by SPEC Sec. 3; it is logged). Without it a 90° yaw step saturated the allocator for seconds.
-4. **Logger buffer.** PX4 v1.17.0 truncates the `estimator_status_flags` format (ULog unreadable by pyulog); the branch enlarges the buffer.
-5. **Allocator geometry.** PX4's `4001_gz_x500` CA geometry is not the physical geometry
-   (Sec. 3.1); the native controller is kept with its defaults as required, and the
-   mapping is measured instead of corrected.
+3. **Yaw torque saturation.** The x500 yaw authority at hover is ≈0.19 N m, ten times less
+   than roll/pitch, while the laws are isotropic; all three custom modules saturate the yaw
+   torque at `MC_QA_TAU_MAX_Y = 0.19 N m` (component-wise saturation is allowed by SPEC
+   Sec. 3; it is logged in `quat_att_control_status.saturated`). Without it a 90° yaw step
+   saturated the allocator for seconds.
+4. **Setpoint steps are not velocities.** The reference generator differentiates the attitude
+   setpoint; a change faster than `MC_QA_WD_MAX = 6 rad/s` between two samples is treated as
+   a step and resets `Omega_d`, `dOmega_d` to zero. Without it the S2 step produced a
+   100 rad/s feedforward spike. The law itself is unchanged.
+5. **S2 method.** The initial 90°/120°/150° attitude is reached with the native cascade at
+   low thrust (0.25) so that the lateral acceleration while tilted stays small; the
+   controller under test is selected at the step and regulates to level with thrust = hover
+   (0.728). A Gazebo pose reset was not used because EKF2 cannot follow a teleport (no gyro
+   signal), which would make the controller act on a wrong attitude estimate.
+6. **S4 payload emulation.** The 100 g mass 10 cm off-centre is emulated by the
+   `BodyTorqueSchedule` plugin as its weight (world-frame force) applied at the body-frame
+   offset, i.e. the exact rigid-body effect of a point mass (force + torque r × F) without a
+   detachable joint; it is logged like the other disturbances.
+7. **Logger buffer.** PX4 v1.17.0 truncates the `estimator_status_flags` format (ULog
+   unreadable by pyulog); the branch enlarges the buffer.
+8. **Allocator geometry.** PX4's `4001_gz_x500` CA geometry is not the physical geometry
+   (Sec. 3.1); the native controller is kept with its defaults as required, and the mapping
+   is measured instead of corrected.
+9. **Control/log rate.** The gz x500 IMU runs at 250 Hz (physics step 4 ms); the attitude
+   loop and the logs run at ≈240 Hz, not 1 kHz. SPEC Sec. 8 requires ≥250 Hz for the
+   smoothness metrics; this is at the limit and stated in every table.
+10. **Lockstep.** PX4 follows the Gazebo clock (lockstep scheduler); the real-time factor is
+    ≈1 without cameras and ≈0.4 while recording, with identical physics. Scenario phases
+    are timed in simulation time.
+11. **Video recordings.** Gazebo GUI video recording is not available in gz-gui 8 on this
+    machine; recordings use the server-side `CameraVideoRecorder` on camera sensors at
+    30 fps (not 60), a fixed tripod for S1/S4 and an eased follow rig for S2 (a tripod cannot
+    frame a 20 m fall from 50 m) and S3. Logos are not in the pack: placeholder boxes.
+12. **Disturbance yaw scaling.** The paper's pulse vectors scaled by 0.0375 would give
+    0.375 N m of yaw, twice the yaw authority; the yaw components are scaled by 0.01
+    (≈50 % of the yaw authority) instead (`scenarios/disturbance.yaml`).
 
 ## 9. Checklist (SPEC Sec. 13)
 
