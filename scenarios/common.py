@@ -155,7 +155,7 @@ class GzLink:
     def _on_applied(self, msg):
         t = msg.header.stamp.sec + msg.header.stamp.nsec * 1e-9
         with self._lock:
-            self._rows.append((t, msg.torque.x, msg.torque.y, msg.torque.z))
+            self._rows.append((t, msg.torque.x, msg.torque.y, msg.torque.z, msg.force.x, msg.force.y, msg.force.z))
 
     def publish_schedule(self, schedule: dict):
         m = self._Float_V()
@@ -165,6 +165,9 @@ class GzLink:
         for p in pulses:
             t0 = float(p["start"]); t1 = t0 + float(p["duration"])
             m.data.extend([t0, t1, *[float(x) for x in p["torque"]]])
+        if "payload" in schedule:  # S4: emulated point mass at a body offset
+            pl = schedule["payload"]
+            m.data.extend([float(pl["attach"]), float(pl.get("detach", 1e9)), float(pl["mass_kg"]), *[float(x) for x in pl["offset_frd"]]])
         ok = self.sched_pub.publish(m)
         log(f"disturbance schedule published ({len(pulses)} pulses, bias {schedule.get('bias')}) ok={ok}")
 
@@ -176,7 +179,7 @@ class GzLink:
             rows = list(self._rows)
         path.parent.mkdir(parents=True, exist_ok=True)
         with open(path, "w", newline="") as f:
-            w = csv.writer(f); w.writerow(["t_sim", "tau_x", "tau_y", "tau_z"]); w.writerows(rows)
+            w = csv.writer(f); w.writerow(["t_sim", "tau_x", "tau_y", "tau_z", "f_x", "f_y", "f_z"]); w.writerows(rows)
         log(f"applied wrench: {len(rows)} samples -> {path}")
         return len(rows)
 

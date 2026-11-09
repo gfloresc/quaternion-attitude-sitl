@@ -1,0 +1,14 @@
+# S4 (optional): payload shift during hover (SPEC Sec. 8, S4).
+# A 100 g point mass is emulated 10 cm to the right of the CoM (body FRD y = +0.10 m) from
+# t = 3 s to t = 13 s after activation: its weight (0.981 N, world frame) and the resulting
+# body torque r x F (~0.098 N m roll bias) are applied by the BodyTorqueSchedule plugin.
+# (Emulated with a wrench instead of a detachable joint: identical rigid-body effect for a
+# point mass, deterministic, and it also logs the applied wrench.)
+bias: [0.0, 0.0, 0.0]
+pulses: []
+payload:
+  attach: 3.0
+  detach: 13.0
+  mass_kg: 0.1
+  offset_frd: [0.0, 0.10, 0.0]
+duration: 18.0
