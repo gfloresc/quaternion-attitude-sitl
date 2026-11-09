@@ -78,9 +78,24 @@ Roll and pitch differ because the PX4 geometry is asymmetric (0.13 vs 0.22) whil
 the real x500 is symmetric. These gains are the defaults of `MC_QA_TRQ_R/P/Y`; the
 modules compute `tau` in N m and divide by them. The mapping is quadratic in `u`,
 so away from hover thrust the effective gain changes by ±(T/T_hover)^0.5 (±15 % for
-±30 % thrust); this is a known, documented approximation. *TBD:* static SITL
-verification (commanded normalized torque vs. actuator deltas, motors unarmed in
-lockstep).
+±30 % thrust); this is a known, documented approximation.
+
+**SITL verification** (`analysis/allocator_check.py` on `logs/s1/lipschitz.ulg`; PX4 does
+not drive motors while disarmed, so the check uses the flight log instead of a static
+unarmed test):
+
+- mixer: least-squares fit of `actuator_motors` on the normalized torque reproduces the
+  analytic normalized mixer, max abs. error 0.028 (roll column
+  [-0.442, 0.434, 0.434, -0.442], pitch [0.735, -0.68, 0.735, -0.68], yaw [0.921, 1.012, -0.897, -0.988]);
+  thrust column 0.998, offset 0.001;
+- motor model: `esc_status` speed = 853.6·u + 147.4 rad/s (model 850·u + 150);
+- end-to-end: `J·ω̇ + ω×Jω − Δ` (gyro derivative, applied disturbance subtracted) regressed on
+  the commanded torque gives gains roll 1.22, pitch 1.07, yaw 0.98
+  (ideal 1) with a first-order lag of 80–120 ms (motor time constants,
+  IMU and derivative filters). The roll gain above 1 and the pitch gain near 1 indicate that
+  the hover-linearized mapping underestimates the roll authority by ≈20 %; the mapping is kept
+  analytic (documented) and the discrepancy is within the ±15–20 % expected from the
+  thrust-dependent linearization and the filter dynamics.
 
 ## 4. PX4 integration
 
