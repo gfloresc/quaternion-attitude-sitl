@@ -128,48 +128,18 @@
             <clip><near>0.1</near><far>200</far></clip>
           </camera>
           <always_on>1</always_on>
-          <update_rate>60</update_rate>
+          <update_rate>30</update_rate>
           <visualize>false</visualize>
           <topic>/video/tripod/image</topic>
           <plugin filename="gz-sim-camera-video-recorder-system" name="gz::sim::systems::CameraVideoRecorder">
             <service>/video/tripod/record</service>
             <use_sim_time>true</use_sim_time>
-            <fps>60</fps>
+            <fps>30</fps>
             <bitrate>40000000</bitrate>
           </plugin>
         </sensor>
       </link>
     </model>
   
-    <!-- Follow camera (rig moved by the FollowCamera plugin), recorder service /video/follow/record -->
-    <model name="video_follow">
-      <static>true</static>
-      <pose>-4 -3 2 0 0.3 0.64</pose>
-      <link name="link">
-        <sensor name="camera" type="camera">
-          <camera>
-            <horizontal_fov>0.9</horizontal_fov>
-            <image><width>1920</width><height>1080</height></image>
-            <clip><near>0.1</near><far>200</far></clip>
-          </camera>
-          <always_on>1</always_on>
-          <update_rate>60</update_rate>
-          <visualize>false</visualize>
-          <topic>/video/follow/image</topic>
-          <plugin filename="gz-sim-camera-video-recorder-system" name="gz::sim::systems::CameraVideoRecorder">
-            <service>/video/follow/record</service>
-            <use_sim_time>true</use_sim_time>
-            <fps>60</fps>
-            <bitrate>40000000</bitrate>
-          </plugin>
-        </sensor>
-      </link>
-    </model>
-    <plugin filename="FollowCamera" name="custom::FollowCamera">
-      <camera_model>video_follow</camera_model>
-      <target_model>x500_0</target_model>
-      <offset>-4.5 -3.0 1.8</offset>
-      <time_constant>0.7</time_constant>
-    </plugin>
   </world>
 </sdf>

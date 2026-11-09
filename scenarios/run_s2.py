@@ -21,7 +21,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from common import (ROOT, CONTROLLERS, GAINS, SimSession, State, Attitude, PositionNedYaw, connect,
                     apply_controller, controller_params, wait_state, offboard_takeoff, hold_position,
-                    land_and_disarm, log)
+                    land_and_disarm, sim_sleep, log)
 
 
 async def fly(a, info: dict, gz=None, out_dir=None, name=None):
@@ -40,30 +40,33 @@ async def fly(a, info: dict, gz=None, out_dir=None, name=None):
     sel = GAINS["controllers"][a.controller]["MC_ATT_CTRL_SEL"]
     await drone.param.set_param_int("MC_ATT_CTRL_SEL", 0)
     if a.record and gz is not None:
-        gz.start_recording(out_dir, name)
-        await asyncio.sleep(1.0)
+        gz.follow_config(offset=(-9.0, -6.0, 3.5), tau=0.3)
+        gz.start_recording(out_dir, name, cameras=("follow",))
+        await sim_sleep(state, 1.0)
     # low thrust while tilting: at 90 deg the thrust is horizontal and would otherwise give
     # ~12 m/s^2 of lateral acceleration (the fall is g regardless of thrust)
     sp_att = Attitude(a.angle, 0.0, yaw, a.attain_thrust)
     await drone.offboard.set_attitude(sp_att)
-    t0 = time.time()
+    t0 = state.t_sim
     while True:
         await asyncio.sleep(0.02)
         roll_err = abs(state.att.roll_deg - a.angle)
-        if (roll_err < 5.0 and state.rate_norm < 0.3 and time.time() - t0 > 0.4) or (time.time() - t0 > a.attain_max):
+        el = state.t_sim - t0
+        if (roll_err < 5.0 and state.rate_norm < 0.3 and el > 0.4) or (el > a.attain_max):
             break
-    info["attain_s"] = time.time() - t0
+    info["attain_s"] = state.t_sim - t0
     await drone.param.set_param_int("MC_ATT_CTRL_SEL", sel)
-    await asyncio.sleep(0.15)  # let the selected module take over while the setpoint is still the angle
+    await sim_sleep(state, 0.15)  # let the selected module take over while the setpoint is still the angle
     info["state_at_step"] = dict(roll_deg=state.att.roll_deg, pitch_deg=state.att.pitch_deg, yaw_deg=state.att.yaw_deg,
                                  rates_rad_s=[state.rates.roll_rad_s, state.rates.pitch_rad_s, state.rates.yaw_rad_s],
                                  alt_m=-state.pos.position.down_m, q_wxyz=[state.q.w, state.q.x, state.q.y, state.q.z])
     # 3. recover to level
     info["t_wall_step"] = time.time()
+    info["t_sim_step_approx"] = state.t_sim
     await drone.offboard.set_attitude(Attitude(0.0, 0.0, yaw, a.thrust))
     alt_min = -state.pos.position.down_m
-    t0 = time.time()
-    while time.time() - t0 < a.recover:
+    t0 = state.t_sim
+    while state.t_sim - t0 < a.recover:
         await asyncio.sleep(0.02)
         alt_min = min(alt_min, -state.pos.position.down_m)
     info["alt_before_step_m"] = z0
@@ -74,15 +77,15 @@ async def fly(a, info: dict, gz=None, out_dir=None, name=None):
         f" after {a.recover}s: roll {state.att.roll_deg:.1f} deg, alt {alt_min:.1f} m (min) from {z0:.1f} m")
     # 4. arrest the descent at full thrust (level attitude), then position hold
     await drone.offboard.set_attitude(Attitude(0.0, 0.0, yaw, 1.0))
-    t0 = time.time()
-    while state.pos.velocity.down_m_s > 1.0 and time.time() - t0 < 6.0:
+    t0 = state.t_sim
+    while state.pos.velocity.down_m_s > 1.0 and state.t_sim - t0 < 6.0:
         await asyncio.sleep(0.02)
     info["alt_after_brake_m"] = -state.pos.position.down_m
     if a.record and gz is not None:
-        gz.stop_recording()
+        gz.stop_recording(cameras=("follow",))
     p = state.pos.position
     await drone.offboard.set_position_ned(PositionNedYaw(p.north_m, p.east_m, p.down_m, yaw))
-    await asyncio.sleep(6.0)
+    await sim_sleep(state, 6.0)
     await land_and_disarm(drone, state, timeout=120)
     task.cancel()
 
@@ -103,8 +106,8 @@ def main():
     ap.add_argument("--record", action="store_true", help="record the tripod/follow cameras (uses the <world>_cam world)")
     ap.add_argument("--override", nargs="*", default=[], help="PARAM=value overrides of gains.yaml (tuning)")
     a = ap.parse_args()
-    if a.record and not a.world.endswith("_cam"):
-        a.world += "_cam"
+    if a.record and not a.world.endswith("_follow"):
+        a.world += "_follow"   # the tripod cannot frame a 20 m fall from 50 m; eased follow rig instead
     a.overrides = {}
     for kv in a.override:
         k, v = kv.split("="); a.overrides[k] = float(v) if ("." in v or "e" in v.lower()) else int(v)

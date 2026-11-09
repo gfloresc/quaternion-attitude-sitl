@@ -70,6 +70,8 @@ class SimSession:
         subprocess.run(["pkill", "-f", "[b]uild/px4_sitl_default/bin/px4"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         subprocess.run(["pkill", "-f", "[g]z sim --verbose"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         subprocess.run(["pkill", "-f", "[g]z sim -g"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        # a mavsdk_server left by an aborted run keeps UDP 14540 bound ("Address in use")
+        subprocess.run(["pkill", "-f", "[m]avsdk/bin/mavsdk_server"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         time.sleep(1.0)
 
     def start(self, log_dir: Path):
@@ -150,7 +152,7 @@ class GzLink:
         self._rows = []
         self._lock = threading.Lock()
         self.node.subscribe(Wrench, prefix + "/applied", self._on_applied)
-        from gz.msgs10.world_statistics_pb2 import WorldStatistics
+        from gz.msgs10.world_stats_pb2 import WorldStatistics
         self._sim_time = None
         self.node.subscribe(WorldStatistics, f"/world/{world}/stats", self._on_stats)
         self.recordings = []
@@ -162,17 +164,24 @@ class GzLink:
     def sim_time(self):
         return self._sim_time
 
-    def start_recording(self, out_dir: Path, name: str, cameras=("tripod", "follow")):
-        """Start the gz CameraVideoRecorder(s) of the recording world; remembers the sim time."""
+    def start_recording(self, out_dir: Path, name: str, cameras=("tripod",)):
+        """Start the gz CameraVideoRecorder of the recording world (one camera per world:
+        'tripod' in quat_att_cam, 'follow' in quat_att_follow); remembers the sim time."""
         out_dir.mkdir(parents=True, exist_ok=True)
         for cam in cameras:
             fn = str((out_dir / f"{name}_{cam}.mp4").resolve())
-            if self.record(True, fn, service=f"/video/{cam}/record"):
-                self.recordings.append(dict(camera=cam, file=fn, t_sim_start=self.sim_time(), t_wall_start=time.time()))
+            for attempt in range(3):
+                if self.record(True, fn, service=f"/video/{cam}/record"):
+                    self.recordings.append(dict(camera=cam, file=fn, t_sim_start=self.sim_time(), t_wall_start=time.time()))
+                    break
+                time.sleep(0.5)
 
-    def stop_recording(self, cameras=("tripod", "follow")):
+    def stop_recording(self, cameras=("tripod",)):
         for cam in cameras:
-            self.record(False, service=f"/video/{cam}/record")
+            for attempt in range(3):
+                if self.record(False, service=f"/video/{cam}/record"):
+                    break
+                time.sleep(0.5)
         for r in self.recordings:
             r.setdefault("t_sim_stop", self.sim_time())
 
@@ -222,6 +231,21 @@ class GzLink:
         ok, rep = self.node.request(service, req, VideoRecord, Boolean, 5000)
         log(f"video record {'start' if start else 'stop'} {filename}: {ok and rep.data}")
         return ok and rep.data
+
+    def follow_config(self, offset=None, tau=None, orbit_rate=None, prefix="/video/follow"):
+        """Configure the FollowCamera rig of the quat_att_follow world."""
+        from gz.msgs10.vector3d_pb2 import Vector3d
+        from gz.msgs10.double_pb2 import Double
+        if offset is not None:
+            pub = self.node.advertise(prefix + "/offset", Vector3d); time.sleep(0.3)
+            m = Vector3d(); m.x, m.y, m.z = offset; pub.publish(m)
+        if tau is not None:
+            pub = self.node.advertise(prefix + "/tau", Double); time.sleep(0.3)
+            m = Double(); m.data = float(tau); pub.publish(m)
+        if orbit_rate is not None:
+            pub = self.node.advertise(prefix + "/orbit_rate", Double); time.sleep(0.3)
+            m = Double(); m.data = float(orbit_rate); pub.publish(m)
+        log(f"follow camera: offset {offset} tau {tau} orbit {orbit_rate}")
 
     def set_pose(self, name: str, xyz, quat_wxyz):
         from gz.msgs10.pose_pb2 import Pose
@@ -288,6 +312,7 @@ class State:
         self.rates = None     # AngularVelocityBody
         self.in_air = False
         self.armed = False
+        self.t_sim = None     # PX4 time [s] = Gazebo sim time (lockstep), from odometry.time_usec
 
     async def run(self, drone: System):
         async def pos():
@@ -314,7 +339,11 @@ class State:
             async for v in drone.telemetry.armed():
                 self.armed = v
 
-        await asyncio.gather(pos(), att(), quat(), rates(), air(), armed())
+        async def odom():
+            async for o in drone.telemetry.odometry():
+                self.t_sim = o.time_usec * 1e-6
+
+        await asyncio.gather(pos(), att(), quat(), rates(), air(), armed(), odom())
 
     @property
     def speed(self):
@@ -333,10 +362,21 @@ class State:
 
 async def wait_state(state: State, timeout: float = 30):
     t0 = time.time()
-    while state.pos is None or state.att is None or state.rates is None or state.q is None:
+    while state.pos is None or state.att is None or state.rates is None or state.q is None or state.t_sim is None:
         await asyncio.sleep(0.1)
         if time.time() - t0 > timeout:
             raise TimeoutError("telemetry not flowing")
+
+
+async def sim_sleep(state: State, seconds: float, poll: float = 0.02, wall_factor: float = 6.0):
+    """Sleep `seconds` of *simulation* time (robust to a real-time factor below 1 while the
+    cameras render); gives up after wall_factor x seconds of wall time."""
+    t0 = state.t_sim; w0 = time.time()
+    while state.t_sim - t0 < seconds:
+        await asyncio.sleep(poll)
+        if time.time() - w0 > max(5.0, wall_factor * seconds):
+            log(f"sim_sleep: wall timeout ({seconds} s sim took > {wall_factor}x)")
+            break
 
 
 async def offboard_takeoff(drone: System, state: State, alt: float, yaw_deg: float | None = None,
@@ -384,7 +424,7 @@ async def hold_position(drone: System, state: State, seconds: float, yaw_deg: fl
     p = state.pos.position
     yaw = state.att.yaw_deg if yaw_deg is None else yaw_deg
     await drone.offboard.set_position_ned(PositionNedYaw(p.north_m, p.east_m, p.down_m, yaw))
-    await asyncio.sleep(seconds)
+    await sim_sleep(state, seconds)
 
 
 async def land_and_disarm(drone: System, state: State, timeout: float = 90.0):

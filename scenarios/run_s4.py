@@ -10,7 +10,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from common import (ROOT, CONTROLLERS, SimSession, GzLink, State, connect, apply_controller, controller_params,
-                    wait_state, offboard_takeoff, hold_position, land_and_disarm, log)
+                    wait_state, offboard_takeoff, hold_position, land_and_disarm, sim_sleep, log)
 import yaml
 
 
@@ -27,13 +27,13 @@ async def fly(a, gz: GzLink, info: dict, out_dir=None, name=None):
     sched = yaml.safe_load(open(a.schedule))
     if a.record:
         gz.start_recording(out_dir, name)
-        await asyncio.sleep(2.0)
+        await sim_sleep(state, 2.0)
     info["t_wall_schedule"] = time.time()
-    info["t_sim_schedule_approx"] = gz.sim_time()
+    info["t_sim_schedule_approx"] = state.t_sim
     gz.publish_schedule(sched)
-    await asyncio.sleep(float(sched.get("duration", 20.0)) + 1.0)
+    await sim_sleep(state, float(sched.get("duration", 20.0)) + 1.0)
     gz.stop_schedule()
-    await asyncio.sleep(2.0)
+    await sim_sleep(state, 2.0)
     if a.record:
         gz.stop_recording()
     await land_and_disarm(drone, state)

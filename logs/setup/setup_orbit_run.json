@@ -1,0 +1,12 @@
+{
+  "scenario": "setup",
+  "recordings": [
+    {
+      "camera": "follow",
+      "file": "/home/gera/Projects/quaternion-attitude-sitl/logs/setup/setup_orbit_follow.mp4",
+      "t_sim_start": 24.376,
+      "t_wall_start": 1794227088.6235642,
+      "t_sim_stop": 44.396
+    }
+  ]
+}

@@ -16,7 +16,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from common import (ROOT, CONTROLLERS, SimSession, State, PositionNedYaw, VelocityNedYaw, connect,
                     apply_controller, controller_params, wait_state, offboard_takeoff, hold_position,
-                    land_and_disarm, log)
+                    land_and_disarm, sim_sleep, log)
 
 
 def lemniscate(tau, A, B, T):
@@ -45,15 +45,16 @@ async def fly(a, info, gz=None, out_dir=None, name=None):
     t_total = 2 * t_ramp + t_rec
     rows = []
     if a.record and gz is not None:
-        gz.start_recording(out_dir, name)
-        await asyncio.sleep(1.0)
-    t_start = time.time()
-    info["t_wall_start"] = t_start
-    info["t_sim_start_approx"] = gz.sim_time() if gz is not None else None
+        gz.follow_config(offset=(-4.5, -3.0, 1.8), tau=0.7)
+        gz.start_recording(out_dir, name, cameras=("follow",))
+        await sim_sleep(state, 1.0)
+    t_start = state.t_sim                      # trajectory time base = simulation time
+    info["t_wall_start"] = time.time()
+    info["t_sim_start"] = t_start
     last_yaw = yaw0
     dt = 0.02
     while True:
-        tau = time.time() - t_start
+        tau = state.t_sim - t_start
         if tau > t_total:
             break
         if tau < t_ramp:
@@ -72,11 +73,11 @@ async def fly(a, info, gz=None, out_dir=None, name=None):
         rows.append((tau, cx + px, cy + py, cz, vx, vy, yaw, s))
         await asyncio.sleep(dt)
     info["record_window_rel"] = [t_ramp, t_ramp + t_rec]
-    info["t_wall_record"] = [t_start + t_ramp, t_start + t_ramp + t_rec]
+    info["t_sim_record"] = [t_start + t_ramp, t_start + t_ramp + t_rec]
     await drone.offboard.set_position_ned(PositionNedYaw(cx, cy, cz, yaw0))
-    await asyncio.sleep(3.0)
+    await sim_sleep(state, 3.0)
     if a.record and gz is not None:
-        gz.stop_recording()
+        gz.stop_recording(cameras=("follow",))
     log(f"figure-eight done ({a.laps} laps, T={T}s)")
     await land_and_disarm(drone, state)
     task.cancel()
@@ -94,8 +95,8 @@ def main():
     ap.add_argument("--gui", action="store_true")
     ap.add_argument("--record", action="store_true", help="record the tripod/follow cameras (uses the <world>_cam world)")
     a = ap.parse_args()
-    if a.record and not a.world.endswith("_cam"):
-        a.world += "_cam"
+    if a.record and not a.world.endswith("_follow"):
+        a.world += "_follow"
     name = f"{a.controller}_T{int(round(a.period))}" + (f"_{a.tag}" if a.tag else "")
     out = ROOT / "logs" / "s3"; out.mkdir(parents=True, exist_ok=True)
     sim = SimSession(world=a.world, headless=not a.gui, boot_params=controller_params(a.controller))

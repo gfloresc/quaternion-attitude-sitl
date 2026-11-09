@@ -4,33 +4,45 @@
   "angle_deg": 90.0,
   "alt": 50.0,
   "thrust": 0.728,
-  "attain_s": 0.6823937892913818,
+  "overrides": {},
+  "speed": 1.0,
+  "attain_s": 0.7360000000000042,
   "state_at_step": {
-    "roll_deg": 89.97086334228516,
-    "pitch_deg": 0.09871163964271545,
-    "yaw_deg": 94.17005157470703,
+    "roll_deg": 90.30831146240234,
+    "pitch_deg": 0.10622827708721161,
+    "yaw_deg": 93.97146606445312,
     "rates_rad_s": [
-      -0.18583613634109497,
-      -0.0064385863952338696,
-      -0.0009466398041695356
+      -0.2281494140625,
+      -0.0017219166038557887,
+      -0.004475945606827736
     ],
-    "alt_m": 47.14496994018555,
+    "alt_m": 47.052528381347656,
     "q_wxyz": [
-      0.48090431094169617,
-      0.4808473289012909,
-      0.5192916393280029,
-      0.517545223236084
+      0.480347216129303,
+      0.4833136200904846,
+      0.5200761556625366,
+      0.5149711966514587
     ]
   },
-  "t_wall_step": 1794216693.8188305,
-  "alt_before_step_m": 50.01024627685547,
-  "alt_min_m": 33.128318786621094,
+  "t_wall_step": 1794226920.2386491,
+  "t_sim_step_approx": 41.76,
+  "alt_before_step_m": 50.04194641113281,
+  "alt_min_m": 32.845462799072266,
   "state_after_recover": {
-    "roll_deg": -3.2544872760772705,
-    "pitch_deg": -0.3332081437110901,
-    "alt_m": 33.128318786621094,
-    "speed": 10.633115833969255
+    "roll_deg": -3.258169412612915,
+    "pitch_deg": -0.31734105944633484,
+    "alt_m": 32.845462799072266,
+    "speed": 10.740537379330464
   },
-  "alt_after_brake_m": 26.759113311767578,
-  "ulog": "/home/gera/Projects/quaternion-attitude-sitl/logs/s2/lipschitz_90.ulg"
+  "alt_after_brake_m": 26.51668357849121,
+  "ulog": "/home/gera/Projects/quaternion-attitude-sitl/logs/s2/lipschitz_90.ulg",
+  "recordings": [
+    {
+      "camera": "tripod",
+      "file": "/home/gera/Projects/quaternion-attitude-sitl/logs/s2/lipschitz_90_tripod.mp4",
+      "t_sim_start": 39.868,
+      "t_wall_start": 1794226915.486257,
+      "t_sim_stop": 44.56
+    }
+  ]
 }
