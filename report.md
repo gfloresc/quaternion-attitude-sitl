@@ -195,7 +195,53 @@ Same qualitative shape (`analysis/compare_s2.py` figure). Gaps: the SITL run sta
 `rho = 0.19` and the whole error on one axis (roll) instead of [1,1,1]/sqrt(3), so the
 roll torque hits the 1.3 N m saturation for 3 samples and the peak rate is higher; a small
 residual (|q_e| ≈ 0.02) remains from rotor drag moments at the lateral speed gained while
-tilted (no integrator in the law, as specified). Other scenarios: *TBD*.
+tilted (no integrator in the law, as specified). Other scenarios: Secs. 6.2–6.5.
+
+### 6.2 S1: hover under torque disturbances
+
+Setup: offboard position hold at 2 m (yaw = spawn heading), the schedule of
+`scenarios/disturbance.yaml` (bias 0.03 N m, pulse pairs up to 0.6 N m roll / 0.45 pitch /
+0.1 yaw, final train) applied by the `BodyTorqueSchedule` plugin, identical for the four
+controllers; 20 s window from the activation; ULogs `logs/s1/<controller>.ulg`, applied wrench
+`logs/s1/<controller>_wrench.csv`; figures `analysis/figures/fig_s1_hover.pdf`,
+`fig_s1_torque_zoom.pdf`; LaTeX table `analysis/out/s1_table.tex`.
+
+**S1: hover under the disturbance schedule (20 s window), log rate 240 Hz**
+
+| Metric | Proposed | PX4 native | PD | QFTSMC |
+|---|---|---|---|---|
+| |q_v|_max | 0.0595 | **0.0281** | 0.0685 | 0.0473 |
+| peak error [deg] | 6.818 | **3.215** | 7.854 | 5.417 |
+| |q_v|_L1 | 0.3615 | **0.0806** | 0.3749 | 0.0900 |
+| |q_v|_L2² | 0.00695 | **0.00081** | 0.00795 | 0.00097 |
+| ITAE | 3.6928 | **0.5658** | 3.8046 | 0.9045 |
+| mean recovery [s] | **0.06** | 0.12 | 0.31 | 0.09 |
+| max recovery [s] | **0.18** | 0.33 | 0.40 | 0.24 |
+| |Ω|_max [rad/s] | 1.392 | **1.029** | 1.427 | 1.816 |
+| |Ω|_L2² | 0.7101 | **0.3393** | 0.8668 | 1.9667 |
+| |q_v(T)| | 0.0173 | **0.0009** | 0.0179 | 0.0037 |
+| |τ|_max [N m] | 0.549 | 0.667 | **0.301** | 1.300 |
+| |τ|_L1 [N m s] | 1.066 | 1.107 | **0.897** | 7.124 |
+| |τ|_L2² [N²m²s] | 0.1818 | 0.2505 | **0.0675** | 2.6977 |
+| TV(τ) [N m] | 24.28 | 25.48 | **6.70** | 380.35 |
+| |d/dt τ|_max [N m/s] | 31.3 | 46.0 | **9.1** | 268.8 |
+| pos. RMSE [m] | 0.071 | 0.040 | 0.098 | **0.024** |
+| pos. max exc. [m] | 0.141 | 0.078 | 0.181 | **0.059** |
+| saturation [%] | **0.0** | **0.0** | **0.0** | 0.3 |
+
+
+Reading: the proposed law has no integrator, so the constant bias leaves a residual
+`|q_e| ≈ |Δ_bias|/k3 = 0.02` (1.2°) and the position loop compensates it; the native cascade and
+its rate integrators remove it. After each pulse the proposed controller is back within 0.01 of
+its pre-pulse error in 0.18 s at most (native 0.33 s, PD
+0.40 s, QFTSMC 0.24 s) with a smooth torque
+(TV 24.3 N m, max |τ̇| 31 N m/s). The raw QFTSMC rejects the
+pulses with the smallest excursion but chatters in a ±0.5 N m limit cycle at ≈10 Hz
+(TV 380 N m, 16× the proposed, 1.3 N m peaks, 0.3 % saturated samples),
+see Fig. `fig_s1_torque_zoom.pdf`(d). The native cascade has the smallest peak error
+(3.2° vs 6.8°) thanks to its higher rate gains; the proposed gains are the
+SPEC candidates, bounded by the torque budget at 90° (Sec. 5).
+
 
 
 ## 7. S2 angle limit — *TBD*
