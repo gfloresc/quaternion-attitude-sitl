@@ -313,7 +313,7 @@ controllers; 20 s window from the activation; ULogs `logs/s1/<controller>.ulg`, 
 
 
 Reading: the proposed law has no integrator, so the constant bias leaves a residual
-`|q_e| ≈ |Δ_bias|/k3 = 0.02` (1.2°) and the position loop compensates it; the native cascade and
+`|q_e| ≈ |Δ_bias|/k3 = 0.02` (2.0° measured) and the position loop compensates it; the native cascade and
 its rate integrators remove it. After each pulse the proposed controller is back within 0.01 of
 its pre-pulse error in 0.18 s at most (native 0.33 s, PD
 0.40 s, QFTSMC 0.24 s) with a smooth torque
@@ -608,7 +608,7 @@ bound `k3 > 0.02–0.2` depending on ρ, far below k3 = 2.
    comparison is "stock PX4" vs "budget-limited laws". A budget-matched native row would need
    `MC_*RATE_MAX`/`CA` limits and is not included.
 5. No integral action: the proposed law (and the PD) keep a steady offset under constant
-   torque bias (S1 bias 1.2°, S4 payload 5.4°), compensated by the position loop. Whether a
+   torque bias (S1 bias 2.0°, S4 payload 5.4°), compensated by the position loop. Whether a
    bias estimator or an outer integrator should be added for flight is a design decision
    outside the law under test.
 6. Yaw: the isotropic gains with 0.19 N m of yaw authority make the yaw channel saturate first
