@@ -88,6 +88,15 @@ Python 3.10.12, numpy 2.2.6, matplotlib 3.10.9, pyulog, MAVSDK-Python 3.17 (gRPC
 gcc 11.4, cmake 3.22. The simulation runs in real time (lockstep); control and log rate
 ≈ 240 Hz (IMU at 250 Hz).
 
+## Where the raw data lives (this machine)
+
+The ULogs and camera recordings in `logs/` are symbolic links to
+`/media/gera/42BA2ACABA2AB9F5/linux-data/quaternion-attitude-sitl/logs/` (the Windows
+partition, to save space on the Linux disk). That partition must be mounted for `make analysis`
+and `make video`. To bring the files back: `cp --remove-destination "$(readlink f)" f` for each link.
+The per-run PX4/Gazebo console logs and the video intermediates are not kept; `make video`
+regenerates the intermediates.
+
 ## License
 
 MIT, see `LICENSE`. The paper is not part of this repository; see `CITATION.cff`.
