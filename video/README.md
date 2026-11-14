@@ -1,8 +1,8 @@
 # Video pipeline
 
 Gazebo recordings → frames drawn with PIL (`overlays.py`) → narration with the Kokoro neural
-voice → ffmpeg mux → SRT. Same look as the lab's other supplementary videos: Carlito, white
-cover and end card with logos, dark section cards and dark panels over the footage.
+voice → ffmpeg mux → SRT. Typography and layout of the lab's other supplementary videos (Carlito), all on
+white: white cover, section cards and end card, white panels with dark ink over the footage.
 
 ```
 shots.yaml        shot list (kind, scenario, controller(s), sim-time window, speed, captions)
@@ -10,13 +10,13 @@ meta.yaml         cover and end card text
 make_narration.py narration.yaml templated from analysis/out/*_metrics.json (numbers = tables)
 make_video.py     compositor: cover, cards, flight shots (name tag, plot panel with time cursor,
                   readout bar, caption band), comparison shots, LaTeX formula overlay, ffmpeg mux,
-                  loudnorm -16 LUFS, SRT + subtitled copy, contact sheet, chapters.txt
+                  loudnorm -16 LUFS, SRT sidecar (no burned-in subtitles), contact sheet, chapters.txt
 overlays.py       drawing primitives
 pip_plots.py      plots of the panels (matplotlib, paper style)
 tts_kokoro.py     narration (kokoro-onnx); run by make_video.py with $KOKORO_PYTHON
 fonts/            Carlito (OFL)
 assets/logos/     TAMIU, RAPTOR Lab, Cinvestav (institutional marks, not covered by the MIT license)
-out/              paper_video.mp4, paper_video_subtitled.mp4, paper_video.srt, contact_sheet.png
+out/              paper_video.mp4, paper_video.srt, contact_sheet.png
 ```
 
 Voice: Kokoro v1.0 (`af_heart`), offline. `make_video.py` calls `tts_kokoro.py` with the

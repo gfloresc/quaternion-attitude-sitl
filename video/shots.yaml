@@ -52,7 +52,7 @@ shots:
     window: [8.5, 17.5]
     slowmo: {window: [14.9, 15.6], speed: 0.25}
     plots: ["tau"]
-    readout: "recovery {recovery_max:.2f} s      torque variation {TV_tau:.0f} N m"
+    readout: "Recovery {recovery_max:.2f} s      Torque variation {TV_tau:.0f} N m"
     chapter: "Proposed vs. sliding mode"
   - id: card_s2
     kind: card
@@ -88,7 +88,7 @@ shots:
     window: [-1.0, 11.5]
     speed: 0.7
     plots: ["qe", "tau"]
-    readout: "error {qv_rms_ss:.3f}    torque var. {TV_tau:.0f} N m"
+    readout: "Error {qv_rms_ss:.3f}    Torque var. {TV_tau:.0f} N m"
   - id: s3
     kind: flight
     scenario: s3

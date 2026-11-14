@@ -1,9 +1,9 @@
 """Drawing of the video: cover, section cards, end card, name tags, readout bars, lower
 thirds and plot panels, as RGBA PIL images at 1920x1080.
 
-Same look as the lab's other supplementary videos: Carlito (metric clone of Calibri),
-left-aligned text, a white cover and end card with the paper's blue, dark section cards and
-dark translucent panels over the footage.
+Typography and layout of the lab's other supplementary videos (Carlito, a metric clone of
+Calibri; left-aligned text; the paper's blue as accent) on white: white cover, section cards
+and end card, and white panels with dark ink over the footage.
 """
 from __future__ import annotations
 
@@ -20,8 +20,9 @@ FONTS = {"sans": HERE / "fonts/Carlito-Regular.ttf", "bold": HERE / "fonts/Carli
 LOGOS = [HERE / "assets/logos" / n for n in ("tamiu.png", "raptor_lab.png", "cinvestav.png")]  # skipped if missing
 DARK, ACCENT, LIGHT, GREY = (20, 22, 26), (90, 170, 255), (245, 245, 245), (185, 190, 198)
 WHITE, INK, INK_GREY, PAPER_BLUE = (255, 255, 255), (28, 30, 36), (95, 100, 110), (0, 114, 189)
-ALERT = (255, 110, 100)      # disturbance captions (on dark)
-PANEL = (240, 240, 240)      # plot panels
+ALERT = (200, 30, 30)        # disturbance captions
+PANEL = (255, 255, 255)      # plot panels
+RULE = (205, 209, 216)       # hairline around the white panels (they sit on light footage)
 # controller colours of the video (name tags and comparison plots)
 CTRL_RGB = {"lipschitz": (0, 114, 189), "lipschitz_ff1": (0, 114, 189), "lipschitz_ff0": (0, 114, 189),
             "ftsmc": (217, 83, 25), "pd": (20, 20, 20), "native": (125, 125, 125)}
@@ -49,7 +50,7 @@ def _run_font(key, size):
     return font(key, size), 0.0
 
 
-def rich(draw, xy, parts, size, fill=LIGHT):
+def rich(draw, xy, parts, size, fill=INK):
     """One line of (string, font key) runs on a common baseline; returns its width."""
     x, y = xy
     base = y + font("sans", size).getmetrics()[0]
@@ -69,46 +70,46 @@ TAU = [("‖τ‖", "sans")]
 
 
 # ───────────────────────────── panels ─────────────────────────────
-def panel(im, box, rgba):
-    """Alpha-blended rectangle on an RGBA image."""
+def panel(im, box, rgba, outline=RULE):
+    """Alpha-blended rectangle on an RGBA image, with a hairline border."""
     layer = Image.new("RGBA", im.size, (0, 0, 0, 0))
-    ImageDraw.Draw(layer).rectangle(box, fill=rgba)
+    ImageDraw.Draw(layer).rectangle(box, fill=rgba, outline=outline, width=1 if outline else 0)
     im.alpha_composite(layer)
 
 
 def name_tag(im, name, rgb, x, y, size=32, h=56):
-    """Name of a controller on a dark panel, a ringed dot of its colour before it."""
+    """Name of a controller on a white panel, a ringed dot of its colour before it."""
     r = size * 0.28
     w = ImageDraw.Draw(im).textlength(name, font=font("sans", size)) + 2 * r + 62
-    panel(im, (x, y, x + w, y + h), (*DARK, 215))
+    panel(im, (x, y, x + w, y + h), (*WHITE, 235))
     d = ImageDraw.Draw(im)
     cy = y + h / 2
-    d.ellipse((x + 22, cy - r, x + 22 + 2 * r, cy + r), fill=rgb, outline=LIGHT, width=2)
-    d.text((x + 22 + 2 * r + 14, cy), name, font=font("sans", size), fill=LIGHT, anchor="lm")
+    d.ellipse((x + 22, cy - r, x + 22 + 2 * r, cy + r), fill=rgb, outline=INK, width=2)
+    d.text((x + 22 + 2 * r + 14, cy), name, font=font("sans", size), fill=INK, anchor="lm")
     return w
 
 
 def readout(im, parts, x, y, size=28, right=None):
-    """Values in a dark bar; at x, or right-aligned at `right`."""
+    """Values in a white bar; at x, or right-aligned at `right`."""
     w = rich_width(ImageDraw.Draw(im), parts, size) + 44
     if right is not None:
         x = right - w
-    panel(im, (x, y, x + w, y + size + 30), (*DARK, 200))
-    rich(ImageDraw.Draw(im), (x + 22, y + 12), parts, size)
+    panel(im, (x, y, x + w, y + size + 30), (*WHITE, 235))
+    rich(ImageDraw.Draw(im), (x + 22, y + 12), parts, size, fill=INK)
     return w
 
 
-def lower_third(im, kicker, title, left=40, bottom=H - 150, alpha=1.0, accent=ACCENT):
-    """Dark caption band: a short label in the accent colour over a title."""
+def lower_third(im, kicker, title, left=40, bottom=H - 150, alpha=1.0, accent=PAPER_BLUE):
+    """White caption band: a short label in the accent colour over a title."""
     if alpha <= 0:
         return
     layer = Image.new("RGBA", im.size, (0, 0, 0, 0))
     d = ImageDraw.Draw(layer)
     w = max(d.textlength(title, font=font("sans", 40)), 300) + 76
     y = bottom - 128
-    d.rectangle((left, y, left + w, bottom), fill=(*DARK, 215))
+    d.rectangle((left, y, left + w, bottom), fill=(*WHITE, 235), outline=RULE)
     d.text((left + 34, y + 18), kicker, font=font("sans", 27), fill=accent)
-    d.text((left + 34, y + 56), title, font=font("sans", 40), fill=LIGHT)
+    d.text((left + 34, y + 56), title, font=font("sans", 40), fill=INK)
     if alpha < 1:
         a = np.asarray(layer).copy()
         a[..., 3] = (a[..., 3] * alpha).astype(np.uint8)
@@ -179,8 +180,8 @@ def cover(meta: dict, background: Path | None) -> Image.Image:
     return im
 
 
-def card(kicker, title, body="", extra=None, light=False, logos=False) -> Image.Image:
-    """Section card: kicker, title, body; `extra` in the accent colour. Dark, or white with `light`."""
+def card(kicker, title, body="", extra=None, light=True, logos=False) -> Image.Image:
+    """Section card: kicker, title, body; `extra` in the accent colour. White (dark with light=False)."""
     bg, fg, sub, acc = (WHITE, INK, INK_GREY, PAPER_BLUE) if light else (DARK, LIGHT, GREY, ACCENT)
     im = Image.new("RGBA", (W, H), (*bg, 255))
     d = ImageDraw.Draw(im)
@@ -199,10 +200,10 @@ def card(kicker, title, body="", extra=None, light=False, logos=False) -> Image.
 
 
 def header(im, kicker, headline, x=104):
-    """Kicker and headline of a comparison segment (top-left, on the dark background)."""
+    """Kicker and headline of a comparison segment (top-left, on the white background)."""
     d = ImageDraw.Draw(im)
-    d.text((x, 28), kicker, font=font("sans", 27), fill=ACCENT)
-    d.text((x, 58), headline, font=font("sans", 38), fill=LIGHT)
+    d.text((x, 28), kicker, font=font("sans", 27), fill=PAPER_BLUE)
+    d.text((x, 58), headline, font=font("sans", 38), fill=INK)
 
 
 def wrap_caption(text: str, width: int = 42) -> list[str]:

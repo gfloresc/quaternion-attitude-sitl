@@ -643,8 +643,8 @@ bound `k3 > 0.02–0.2` depending on ρ, far below k3 = 2.
 
 19. **Video style (requested after the first cut).** The video does not follow
     `video/STYLE.md` any more: it uses the look of the lab's other supplementary videos (Carlito,
-    white cover and end card with authors, institutions and logos, dark section cards and
-    panels), the Kokoro neural voice instead of Piper, no results table, and two comparison
+    white cover, cards and panels, authors, institutions and logos), no burned-in subtitles,
+    the Kokoro neural voice instead of Piper, no results table, and two comparison
     segments chosen where the proposed law is ahead: S1 against the raw QFTSMC (recovery time
     and torque variation) and S5 against the three baselines (QFTSMC has the smaller error
     there, at 13 times the torque variation, which the narration says). The S1 four-controller
@@ -658,7 +658,7 @@ bound `k3 > 0.02–0.2` depending on ρ, far below k3 = 2.
 - [x] Saturation reported where active: every table carries the fraction of saturated samples (S1: none for the proposed law; S2: 1–3 % at the step; S3: see Sec. 6.4 — the `dOmega_d` feedforward saturates on a position-loop reference, hence the `dOmega_d = 0` rows).
 - [x] Identical outer loop, schedule and seeds for the four controllers (`scenarios/gains.yaml::common`, `scenarios/run_s3.py::OUTER_GAINS`, `disturbance.yaml`, deterministic lockstep; the wind run is the declared non-deterministic exception).
 - [x] Figures in the paper style (`analysis/figures/*.pdf`, `analysis/figstyle.py`); tables with the Sec. 9 metrics (`analysis/out/*_table*.tex`, JSON `*_metrics.json`).
-- [x] Video per `video/STYLE.md` (`video/out/paper_video*.mp4`, `.srt`, `contact_sheet.png`); narration numbers templated from the metrics JSON (`video/make_narration.py`).
+- [x] Video per `video/STYLE.md` (`video/out/paper_video.mp4`, `.srt`, `contact_sheet.png`); narration numbers templated from the metrics JSON (`video/make_narration.py`).
 - [ ] Repo builds from a clean clone with the README instructions — verified locally for `make test-law`, `make px4`, the runners and `make analysis`; the clean-clone test needs the GitHub push (`scripts/publish.sh`, not allowed from this session).
 
 ## 10. Open questions

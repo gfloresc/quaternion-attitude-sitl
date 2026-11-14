@@ -5,7 +5,7 @@ narration with a neural voice (Kokoro, offline; video/tts_kokoro.py); captions a
 
 Shot kinds (video/shots.yaml):
   cover    title card: vehicle frame under a white gradient, title, authors, institutions, logos
-  card     dark section card (kicker, title, body)
+  card     white section card (kicker, title, body)
   formula  Eq. (43) with term highlights over a static x500 frame
   clip     plain recording with an optional caption band
   flight   one recording retimed to a sim-time window + name tag, plot panel with time cursor,
@@ -16,7 +16,7 @@ Shot kinds (video/shots.yaml):
 Audio: one narration wav per shot, loudness-normalised to -16 LUFS; a shot is extended to the
 length of its narration.
 
-Outputs: video/out/paper_video.mp4, paper_video_subtitled.mp4, paper_video.srt, contact_sheet.png
+Outputs: video/out/paper_video.mp4 (no burned-in subtitles), paper_video.srt (sidecar captions), contact_sheet.png
 
 Usage: python3 video/make_video.py [--shots title s1_proposed ...] [--draft]   (draft: 960x540, crf 28)
 """
@@ -172,41 +172,46 @@ def still(shot: Shot, img):
     write_frames(shot, (img for _ in range(int(round(shot.duration() * FPS)))))
 
 
-def formula_png(highlight: int | None, out: Path):
-    """Eq. (43) in light ink with one term in the accent colour.  matplotlib draws TeX in a single
-    colour, so the highlighted term and the rest are rendered separately with \\phantom keeping
-    the layout, and composited."""
+def formula_layers(out: Path):
+    """Eq. (43) once in ink, plus one mask per term.  The equation is typeset as growing
+    prefixes (the rest as \\phantom), all anchored at the same left edge and baseline, so the
+    term masks are differences of consecutive prefixes and nothing moves between highlights."""
     import figstyle  # noqa: F401
     import matplotlib as mpl
     import matplotlib.pyplot as plt
     terms = [r"\tau =", r"\Omega\times J\Omega - J\hat{\Omega}R_e^{\!\top}\Omega_d + J R_e^{\!\top}\dot\Omega_d",
              r"- k_1\,\mathrm{diag}(|\tilde\Omega|)\,q_e", r"- \kappa\,\tilde\Omega\sqrt{1-q_{0e}}", r"- k_3\,q_e", r"- k_4\,\tilde\Omega"]
-
-    def layer(show, rgb, path):
-        # the hairline rules pin both ends: matplotlib aligns TeX by its ink, and a phantom has none
-        tex = r"$\rule{0.2pt}{0.2pt}" + " ".join(t if show(i) else rf"\phantom{{{t}}}" for i, t in enumerate(terms)) + r"\rule{0.2pt}{0.2pt}$"
+    alphas = []
+    for k in range(len(terms)):
+        tex = "$" + " ".join(t if i <= k else rf"\phantom{{{t}}}" for i, t in enumerate(terms)) + "$"
         with mpl.rc_context({"savefig.bbox": "standard"}):
             fig = plt.figure(figsize=(14, 1.6), dpi=300)
-            fig.text(0.5, 0.5, tex, ha="center", va="center", fontsize=26, color=tuple(c / 255 for c in rgb))
-            fig.savefig(path, transparent=True, dpi=300); plt.close(fig)
-        return Image.open(path).convert("RGBA")
+            fig.text(0.02, 0.4, tex, ha="left", va="baseline", fontsize=26, color="k")
+            fig.savefig(out, transparent=True, dpi=300); plt.close(fig)
+        alphas.append(np.asarray(Image.open(out).convert("RGBA"))[..., 3].astype(np.int16))
+    full = alphas[-1]
+    masks = [np.clip(alphas[k] - alphas[k - 1], 0, 255) for k in range(1, len(terms))]
+    xs = np.where(full.max(axis=0) > 0)[0]; ys = np.where(full.max(axis=1) > 0)[0]
+    box = (max(0, xs[0] - 20), max(0, ys[0] - 20), xs[-1] + 20, ys[-1] + 20)
+    return full, masks, box
 
-    hl = None if highlight is None else highlight + 1
-    img = layer(lambda i: i != hl, ov.LIGHT, out)
-    if hl is not None:
-        img.alpha_composite(layer(lambda i: i == hl, ov.ACCENT, out))
-    img.save(out)
-    return out
+
+def formula_image(full, masks, box, highlight):
+    rgb = np.empty(full.shape + (3,), np.uint8); rgb[...] = ov.INK
+    if highlight is not None:
+        rgb[masks[highlight] > 0] = ov.PAPER_BLUE
+    img = Image.fromarray(np.dstack([rgb, full.astype(np.uint8)])).crop(box)
+    k = min(1700 / img.width, 300 / img.height)
+    return img.resize((int(img.width * k), int(img.height * k)), Image.LANCZOS)
 
 
 def formula_shot(shot: Shot):
     s = shot.spec
     bgp = HERE / s.get("background", "shots/static_x500.png")
-    base = Image.open(bgp).convert("RGBA").resize((W, H)) if bgp.exists() else Image.new("RGBA", (W, H), (*ov.DARK, 255))
-    labels = ["feedforward", "nonlinear coupling", "vanishing damping", "restoring term", "linear damping"]
-    pngs = [Image.open(formula_png(i, OUT / f"formula_{i}.png")).convert("RGBA") for i in [None, 0, 1, 2, 3, 4]]
-    for f in pngs:
-        f.thumbnail((1700, 300))
+    base = Image.open(bgp).convert("RGBA").resize((W, H)) if bgp.exists() else Image.new("RGBA", (W, H), (*ov.WHITE, 255))
+    labels = ["Feedforward", "Nonlinear coupling", "Vanishing damping", "Restoring term", "Linear damping"]
+    full, masks, box = formula_layers(OUT / "formula.png")
+    imgs = [formula_image(full, masks, box, h) for h in [None, 0, 1, 2, 3, 4]]
     n = int(round(shot.duration() * FPS)); t_hl0, per = 4.0, 1.6
 
     def frames():
@@ -214,10 +219,10 @@ def formula_shot(shot: Shot):
             t = k / FPS
             idx = 0 if t < t_hl0 else min(5, 1 + int((t - t_hl0) // per))
             img = base.copy()
-            ov.panel(img, (0, 650, W, 920), (*ov.DARK, 225))
+            ov.panel(img, (0, 650, W, 920), (*ov.WHITE, 240))
             d = ImageDraw.Draw(img)
-            d.text((110, 670), "Control law, Eq. (43)" if idx == 0 else labels[idx - 1], font=ov.font("sans", 30), fill=ov.ACCENT)
-            f = pngs[idx]; img.alpha_composite(f, ((W - f.width) // 2, 720))
+            d.text((110, 670), "Control law, Eq. (43)" if idx == 0 else labels[idx - 1], font=ov.font("sans", 30), fill=ov.PAPER_BLUE)
+            f = imgs[idx]; img.alpha_composite(f, ((W - f.width) // 2, 800 - f.height // 2))
             yield img
     write_frames(shot, frames())
 
@@ -257,7 +262,7 @@ def interp(d, key_t, key_y, t, norm=False):
 
 
 def speed_parts(sp):
-    return [] if sp == 1 else [(f"      playback {sp:g}×", "sans")]
+    return [] if sp == 1 else [(f"      Playback {sp:g}×", "sans")]
 
 
 def flight_shot(shot: Shot):
@@ -320,7 +325,7 @@ def compare_shot(shot: Shot):
         srcs = {c: (clip_frames(Path(r["file"]), r["t_sim_start"], t0 + ta, t0 + tb, sp, n) if r else [None] * n) for c, (r, t0, _) in data.items()}
         for k in range(n):
             t_rel = ta + (tb - ta) * k / max(1, n)
-            img = Image.new("RGBA", (W, H), (*ov.DARK, 255))
+            img = Image.new("RGBA", (W, H), (*ov.WHITE, 255))
             ov.header(img, s.get("kicker", "Comparison"), s["headline"], x=pos[0][0])
             for c, (x, y) in zip(ctrls, pos):
                 tile = Image.open(srcs[c][k]).convert("RGBA").resize((tw, th)) if srcs[c][k] else Image.new("RGBA", (tw, th), (60, 60, 60, 255))
@@ -451,11 +456,6 @@ def main():
     for d in durs[:-1]:
         starts.append(starts[-1] + d - 0.4)
     write_srt(shots, starts, OUT / "paper_video.srt")
-    style = ("FontName=Carlito,FontSize=11,PrimaryColour=&H00F5F5F5,BackColour=&H281A1614,OutlineColour=&H281A1614,"
-             "BorderStyle=4,Outline=0,Shadow=4,Alignment=2,MarginV=10")
-    run([ffmpeg(), "-y", "-hide_banner", "-loglevel", "error", "-i", str(OUT / "paper_video.mp4"),
-         "-vf", f"subtitles={OUT / 'paper_video.srt'}:fontsdir={HERE / 'fonts'}:force_style='{style}'",
-         "-c:v", "libx264", "-crf", "18", "-preset", "slow", "-pix_fmt", "yuv420p", "-c:a", "copy", str(OUT / "paper_video_subtitled.mp4")])
     (OUT / "chapters.txt").write_text("\n".join(f"{int(t // 60)}:{int(t % 60):02d} {sh.spec.get('chapter')}"
                                                 for sh, t in zip(shots, starts) if sh.spec.get("chapter")) + "\n")
     total = sum(durs) - 0.4 * (len(durs) - 1)
