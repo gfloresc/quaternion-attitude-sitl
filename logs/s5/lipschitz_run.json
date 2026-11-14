@@ -1,0 +1,27 @@
+{
+  "scenario": "s5",
+  "controller": "lipschitz",
+  "alt": 40.0,
+  "amp": 1.5707963267948966,
+  "om": 1.6,
+  "periods": 3.0,
+  "overrides": {},
+  "t_sim_start_approx": 38.616,
+  "duration": 11.780972450961723,
+  "state_at_end": {
+    "alt_m": 40.51870346069336,
+    "speed": 3.3150873579456093,
+    "north": -2.0617759227752686,
+    "east": 8.29541301727295
+  },
+  "ulog": "/home/gera/Projects/quaternion-attitude-sitl/logs/s5/lipschitz.ulg",
+  "recordings": [
+    {
+      "camera": "follow",
+      "file": "/home/gera/Projects/quaternion-attitude-sitl/logs/s5/lipschitz_follow.mp4",
+      "t_sim_start": 36.688,
+      "t_wall_start": 1794687632.324903,
+      "t_sim_stop": 52.4
+    }
+  ]
+}

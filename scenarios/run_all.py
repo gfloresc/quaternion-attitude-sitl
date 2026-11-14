@@ -5,6 +5,7 @@
   S2: 90/120/150 deg x 4 controllers (+ QFTSMC b.l. at 90)
   S3: period 6 s and 4 s x 4 controllers
   S4: optional (run_s4.py), 4 controllers
+  S5: analytic tracking reference of the paper (run_s5.py), 4 controllers + feedforward variants
 
 Skips runs whose ULog already exists unless --force.  Each run is its own process so a
 crash never stops the matrix; failures are listed at the end.
@@ -28,7 +29,7 @@ def run(cmd, log_name):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--scenarios", nargs="+", default=["s1", "s2", "s3", "s4", "wind"])
+    ap.add_argument("--scenarios", nargs="+", default=["s1", "s2", "s3", "s4", "s5", "wind"])
     ap.add_argument("--controllers", nargs="+", default=CTRLS)
     ap.add_argument("--angles", nargs="+", type=int, default=[90, 120, 150])
     ap.add_argument("--periods", nargs="+", type=int, default=[6, 4])
@@ -57,6 +58,9 @@ def main():
         for c in a.controllers + (["lipschitz_ff1"] if "lipschitz" in a.controllers else []):
             jobs.append((py + [str(ROOT / "scenarios/run_s1.py"), "--controller", c, "--world", "quat_att_wind", "--model", "x500_wind",
                                "--schedule", str(ROOT / "scenarios/wind.yaml"), "--outdir", "s1_wind"], ROOT / f"logs/s1_wind/{c}.ulg"))
+    if "s5" in a.scenarios:   # analytic tracking reference (exact feedforward), plus the feedforward variants
+        for c in list(a.controllers) + ["lipschitz_ff1", "lipschitz_ff0"]:
+            jobs.append((py + [str(ROOT / "scenarios/run_s5.py"), "--controller", c] + rec, ROOT / f"logs/s5/{c}.ulg"))
     if "s4" in a.scenarios and (ROOT / "scenarios/run_s4.py").exists():
         for c in a.controllers:
             jobs.append((py + [str(ROOT / "scenarios/run_s4.py"), "--controller", c] + rec, ROOT / f"logs/s4/{c}.ulg"))

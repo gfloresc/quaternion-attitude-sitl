@@ -497,6 +497,63 @@ with the `dOmega_d` feedforward again turns the position-loop setpoint noise int
 noise (TV 571 N m); without it (`dOmega_d = 0`) the torque is 102 N m of total
 variation with a 2.8° peak error, versus 17 N m and 1.7° for the native cascade.
 
+### 6.6 S5: analytic tracking reference of the paper (exact feedforward, Theorem 2)
+
+Added after the first report to close open question 3. The reference is the paper's tracking
+reference (`reference/controller_torres.py::desired`): yaw `ψ = A sin(ωt)` followed by pitch
+`θ = A/2 sin(2ωt)`, `A = π/2`, `ω = 1.6` rad/s (|Ω_d| up to 3.6 rad/s, |dΩ_d| up to 9.0 rad/s²),
+on top of the hover attitude, for 3 periods (11.8 s). For the custom modules it is generated
+inside the module (`MC_QA_REF_MODE = 1`, `QuatAttitudeModuleBase::analyticReference`) with the
+exact `Ω_d` and `dΩ_d`, so Eq. (43) runs with the feedforward the theorem assumes; the law
+itself is untouched. The vehicle hovers at rest when the reference starts, so the run begins
+with `Ω~(0) = −Ω_d(0)` (3.6 rad/s). The position is not controlled during the maneuver (a slow
+altitude loop on the thrust, identical for every controller, `scenarios/run_s5.py`); the
+vehicle drifts 20–30 m horizontally at 40 m of altitude. The PX4 native cascade receives the same
+`Q_d(t)` as a 50 Hz offboard attitude stream (it has no feedforward input). "Steady" metrics
+use `t ≥ 2 s`. Logs `logs/s5/`, figure `analysis/figures/fig_s5_tracking.pdf`, table
+`analysis/out/s5_table.tex`.
+
+**S5: analytic tracking reference of the paper (yaw ±90°, pitch ±45°, ω = 1.6 rad/s), 3 periods**
+
+| Metric | Proposed | Proposed (dΩ_d = 0) | Proposed (Ω_d = dΩ_d = 0) | Proposed (A = π/4) | PX4 native | PD | QFTSMC |
+|---|---|---|---|---|---|---|---|
+| |q_e| RMS, t ≥ 2 s | 0.0275 | 0.0704 | 0.4093 | 0.0133 | 0.3896 | 0.0961 | **0.0072** |
+| |q_e| max, t ≥ 2 s | 0.0494 | 0.0928 | 0.5718 | **0.0236** | 0.5737 | 0.1643 | 0.0280 |
+| max error, t ≥ 2 s [deg] | 5.7 | 10.7 | 69.8 | **2.7** | 70.0 | 18.9 | 3.2 |
+| t_conv [s] | 1.56 | 1.54 | -- | 0.82 | -- | 1.89 | 1.98 |
+| |q_e| RMS | 0.0657 | 0.0886 | 0.3958 | **0.0229** | 0.3838 | 0.1217 | 0.0553 |
+| |q_v|_max | 0.2759 | 0.2711 | 0.5718 | **0.0945** | 0.5737 | 0.2635 | 0.2596 |
+| |Ω~| RMS, t ≥ 2 s [rad/s] | 0.163 | 0.438 | 1.985 | **0.075** | 1.719 | 0.697 | 0.136 |
+| |τ|_max [N m] | 0.892 | 0.907 | **0.190** | 0.445 | 0.337 | 0.532 | 1.300 |
+| |τ|_L1 [N m s] | 2.120 | 2.198 | 1.522 | **1.133** | 2.173 | 2.396 | 3.150 |
+| TV(τ) [N m] | 10.20 | 10.35 | 5.30 | **5.16** | 113.61 | 11.15 | 135.48 |
+| |d/dt τ|_max [N m/s] | 11.5 | 12.7 | **3.6** | 5.1 | 81.7 | 5.8 | 251.0 |
+| saturation [%] | 15.5 | 9.4 | 0.6 | 2.0 | **0.0** | 14.5 | 32.0 |
+
+Reading:
+
+- With the exact feedforward the proposed law converges in 1.6 s to a steady error of 0.027 RMS
+  (0.049 peak, 5.7°) on a reference with ±90° of yaw and ±45° of pitch, with a smooth torque
+  (TV 10 N m, the same as the PD). Setting `dΩ_d = 0` raises the steady error 2.6 times (0.070);
+  removing `Ω_d` as well loses tracking (0.41). The feedforward terms of Eq. (43) do what the
+  theorem says, and `dΩ_d` is worth keeping when it is known exactly (compare Sec. 8, dev. 15,
+  where it is a noisy derivative).
+- The error does not go to zero as in the ideal rigid-body simulation of the same law (Python,
+  panel (d) of the figure: below 1e-4 after 2 s). The residual is the actuator, not the law:
+  the motors deliver the commanded torque with 80–120 ms of lag (Sec. 3.1), which at the
+  reference frequencies is ≈0.05 N m of torque error, i.e. a bounded disturbance with the
+  residual `‖Δ‖/k3 ≈ 0.025` of the paper's practical-stability statement. Consistent with
+  that, halving the reference amplitude (`A = π/4`, row "Proposed (A = π/4)") halves the steady
+  error (0.0133) and brings the yaw saturation from 15.5 % to 2 %.
+- Yaw authority: the full-amplitude reference asks for up to 0.21 N m of yaw torque against the
+  0.19 N m limit, so the yaw channel is saturated 15.5 % of the time (all of the start transient
+  plus the yaw-acceleration peaks).
+- QFTSMC has the smallest steady error (0.0072) by switching: TV 135 N m, max |τ̇| 251 N m/s,
+  saturated 32 % of the time. The PD (rate-error damping but no feedforward terms) stays at
+  0.096 and lost 9.6 m of altitude. The native cascade does not follow this reference (0.39,
+  70°): without rate feedforward and with its low yaw priority it lags the ±90° yaw motion; this
+  row is "stock PX4 fed with an attitude stream", not a tuned tracking comparison.
+
 ## 7. S2 angle limit
 
 Recovery from 150° roll (the largest angle requested) is feasible on the x500 with every
@@ -575,6 +632,15 @@ bound `k3 > 0.02–0.2` depending on ρ, far below k3 = 2.
     0.375 N m of yaw, twice the yaw authority; the yaw components are scaled by 0.01
     (≈50 % of the yaw authority) instead (`scenarios/disturbance.yaml`).
 
+17. **S5 (added scenario).** Not in the SPEC: the paper's analytic tracking reference flown
+    with the reference generated inside the module (`MC_QA_REF_MODE`, `MC_QA_REF_A`,
+    `MC_QA_REF_OM`; default off). Position is uncontrolled during the 12 s maneuver. Two fields
+    (`q_d`, `ref_time`) were added to `quat_att_control_status`.
+18. **Disk usage of the runs.** `px4` is now started with `-d` (no interactive shell): with
+    stdin closed the `pxh>` prompt was printed in a busy loop into `logs/*/*_sim/px4.log`
+    (≈1 GB per run). The prompt spam was stripped from the existing files (real lines kept);
+    `logs/` went from 46 GB to 7 GB. The S1–S4 flights were not repeated.
+
 ## 9. Checklist (SPEC Sec. 13)
 
 - [x] `law_check.csv` reproduced to float precision by the C++ module (Sec. 2: 1.5e-6 N m float, 2.7e-15 double).
@@ -598,11 +664,11 @@ bound `k3 > 0.02–0.2` depending on ρ, far below k3 = 2.
    `run_all.py --controllers ftsmc_bl` if wanted.
 2. *(SPEC 15.2)* 150° recovery is feasible for all four controllers (Sec. 7); no larger angle
    was requested.
-3. The `dOmega_d` feedforward is harmful when `Q_d` comes from the PX4 position loop (Sec. 8,
-   dev. 15). Options for the paper's tracking claim in SITL: keep `MC_QA_FF_MODE = 1`
-   (reported), or feed an analytic reference (the paper's `Q_d(t)` with analytic `Omega_d`,
-   `dOmega_d`) through offboard attitude setpoints — the law was validated on exactly that
-   reference open-loop (`law_check.csv`), but a closed-loop SITL run of it was not made.
+3. Resolved (Sec. 6.6): the paper's analytic reference was flown closed-loop with the exact
+   `Omega_d`, `dOmega_d`. For references coming from the PX4 position loop `MC_QA_FF_MODE = 1`
+   remains the recommended setting (Sec. 8, dev. 15). Remaining question: whether the paper
+   should state the actuator-lag residual of Sec. 6.6 as an instance of the bounded-disturbance
+   result.
 4. The native cascade is not bound by the 1.3 N m budget of the custom controllers (its
    reconstructed peak is 1.8–2.7 N m in S2): the SPEC asks to keep its defaults, so the
    comparison is "stock PX4" vs "budget-limited laws". A budget-matched native row would need

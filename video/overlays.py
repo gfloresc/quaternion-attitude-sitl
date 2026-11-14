@@ -84,7 +84,8 @@ def title_card(title_lines: list[str], authors: str, affiliations: str, chip_tex
     for line in title_lines:
         d.text(((W - text_width(d, line, f_t)) / 2, y), line, font=f_t, fill=TEXT); y += 80
     y += 20
-    d.text(((W - text_width(d, authors, f_a)) / 2, y), authors, font=f_a, fill=TEXT); y += 44
+    if authors:
+        d.text(((W - text_width(d, authors, f_a)) / 2, y), authors, font=f_a, fill=TEXT); y += 44
     d.text(((W - text_width(d, affiliations, f_af)) / 2, y), affiliations, font=f_af, fill=TEXT2); y += 70
     cw = text_width(d, chip_text, font(22, 600)) + 28
     chip(d, ((W - cw) / 2, y), chip_text, font(22, 600))
@@ -119,6 +120,15 @@ def end_card(repo: str, paper: str, contact: str) -> Image.Image:
     return img
 
 
+PLATE = (255, 255, 255, 232)
+
+
+def plate(d, box, radius=8):
+    """Label plate shared by every on-scene label (same look as the PiP plot card):
+    white, 1 px rule border, 8 px radius; dark text goes on top, no outline or shadow."""
+    d.rounded_rectangle(box, radius=radius, fill=PLATE, outline=RULE, width=1)
+
+
 def lower_third(name: str, desc: str, progress: float) -> Image.Image:
     """Transparent layer; progress in [0,1] slides it in from the left (eased)."""
     img = Image.new("RGBA", (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(img)
@@ -126,49 +136,50 @@ def lower_third(name: str, desc: str, progress: float) -> Image.Image:
     w = max(text_width(d, name, f1), text_width(d, desc, f2)) + 60
     x = -w + (MARGIN_X + w) * ease(progress)
     y = H - MARGIN_Y - 230
-    d.rectangle([x, y, x + w, y + 92], fill=(255, 255, 255, 235))
-    d.rectangle([x, y, x + 6, y + 92], fill=NAVY)
-    d.text((x + 24, y + 14), name, font=f1, fill=TEXT)
-    d.text((x + 24, y + 54), desc, font=f2, fill=TEXT2)
+    plate(d, [x, y, x + w, y + 96])
+    d.rounded_rectangle([x + 12, y + 16, x + 16, y + 80], radius=2, fill=NAVY)
+    d.text((x + 32, y + 14), name, font=f1, fill=TEXT)
+    d.text((x + 32, y + 54), desc, font=f2, fill=TEXT2)
     return img
 
 
 def hud(t_sim: float, speed: str, controller: str, disturbance: bool, altitude: float | None = None) -> Image.Image:
+    """Top-right plate: controller, sim clock (fixed-width digits), playback speed, altitude, disturbance flag."""
     img = Image.new("RGBA", (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(img)
-    f = font(22, 400)
-    lines = [f"t = {t_sim:.2f} s", controller]
+    f = font(22, 400); fb = font(22, 600)
+    rows = [(controller, fb, TEXT), (f"t = {t_sim:.2f} s", f, TEXT), (f"playback {speed}", f, NAVY)]
     if altitude is not None:
-        lines.append(f"h = {altitude:.1f} m")
-    y = MARGIN_Y
-    for s in lines:
-        d.text((W - MARGIN_X - text_width(d, s, f), y), s, font=f, fill=TEXT2); y += 30
-    chip(d, (W - MARGIN_X - text_width(d, speed, font(20, 600)) - 28, y + 4), speed, font(20, 600))
-    if disturbance:
-        y += 50
-        s = "disturbance"
-        d.ellipse([W - MARGIN_X - text_width(d, s, f) - 30, y + 6, W - MARGIN_X - text_width(d, s, f) - 14, y + 22], fill=RED)
-        d.text((W - MARGIN_X - text_width(d, s, f), y), s, font=f, fill=RED)
+        rows.append((f"h = {altitude:.1f} m", f, TEXT))
+    rows.append(("disturbance on" if disturbance else "", f, RED))
+    w = 236; pad = 16; lh = 31
+    n = len(rows) if rows[-1][0] or _hud_reserve(controller) else len(rows) - 1
+    x1 = W - MARGIN_X; x0 = x1 - w; y0 = MARGIN_Y
+    plate(d, [x0, y0, x1, y0 + 2 * pad + n * lh - 6])
+    y = y0 + pad - 2
+    for s, fnt, col in rows[:n]:
+        if s:
+            d.text((x0 + pad, y), s, font=fnt, fill=col)
+        y += lh
     return img
 
 
-def caption(text: str) -> Image.Image:
-    """Burned-in caption: white, 3 px #333 outline, bottom-centre, <= 2 lines x 42 chars."""
-    img = Image.new("RGBA", (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(img)
-    f = font(36, 400)
-    lines = text.split("\n")[:2]
-    y = H - MARGIN_Y - 46 * len(lines) - 10
-    for s in lines:
-        x = (W - text_width(d, s, f)) / 2
-        d.text((x, y), s, font=f, fill=(255, 255, 255, 255), stroke_width=3, stroke_fill=TEXT)
-        y += 46
-    return img
+_HUD_KEEP_ROW: set = set()
+
+
+def _hud_reserve(controller: str) -> bool:
+    """Keep the (empty) disturbance row so the plate does not change height during a shot."""
+    return controller in _HUD_KEEP_ROW
+
+
+def hud_reserve_disturbance_row(controller: str, on: bool = True):
+    (_HUD_KEEP_ROW.add if on else _HUD_KEEP_ROW.discard)(controller)
 
 
 def tile_label(text: str) -> Image.Image:
     img = Image.new("RGBA", (940, 520), (0, 0, 0, 0)); d = ImageDraw.Draw(img)
     f = font(24, 600)
-    d.rectangle([12, 12, 12 + text_width(d, text, f) + 24, 12 + 40], fill=(255, 255, 255, 220))
-    d.text((24, 18), text, font=f, fill=TEXT)
+    plate(d, [14, 14, 14 + text_width(d, text, f) + 28, 14 + 44])
+    d.text((28, 21), text, font=f, fill=TEXT)
     return img
 
 

@@ -51,7 +51,7 @@ shots:
     kind: grid
     scenario: s1
     controllers: [lipschitz, native, pd, ftsmc]
-    window: [8.5, 17.5]
+    window: [2.5, 17.5]
     slowmo: {window: [14.9, 15.6], speed: 0.25}
     pip: ["qe"]
   - id: ch4
@@ -83,6 +83,12 @@ shots:
     yawhold: true                 # yaw held: the clean tilt-tracking comparison (dev. 13)
     window: [0.0, 18.0]
     pip: ["qe4"]
+  - id: s5
+    kind: flight
+    scenario: s5
+    controller: lipschitz         # the paper's analytic reference with exact Omega_d, dOmega_d (Theorem 2)
+    window: [-1.0, 11.5]
+    pip: ["qe", "tau"]
   - id: s4
     kind: flight
     scenario: s4

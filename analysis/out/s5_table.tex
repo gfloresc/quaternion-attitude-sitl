@@ -1,0 +1,25 @@
+\begin{table}[t]
+\centering
+\caption{S5: analytic tracking reference of the paper (yaw $\pm90^\circ$, pitch $\pm45^\circ$, $\omega=1.6$\,rad/s), 3 periods, x500 SITL.}
+\label{tab:s5}
+\begin{tabular}{lrrrrrrr}
+\toprule
+Metric & Proposed & Proposed ($\dot\Omega_d=0$) & Proposed ($\Omega_d=\dot\Omega_d=0$) & Proposed ($A=\pi/4$) & PX4 native & PD & QFTSMC \\
+\midrule
+$\|q_e\|$ RMS, $t\ge2$\,s & 0.0275 & 0.0704 & 0.4093 & 0.0133 & 0.3896 & 0.0961 & \textbf{0.0072} \\
+$\|q_e\|_{\max}$, $t\ge2$\,s & 0.0494 & 0.0928 & 0.5718 & \textbf{0.0236} & 0.5737 & 0.1643 & 0.0280 \\
+$t_{\mathrm{conv}}$ [s] & 1.56 & 1.54 & -- & \textbf{0.82} & -- & 1.89 & 1.98 \\
+$\|q_e\|$ RMS & 0.0657 & 0.0886 & 0.3958 & \textbf{0.0229} & 0.3838 & 0.1217 & 0.0553 \\
+$\|q_v\|_{\max}$ & 0.2759 & 0.2711 & 0.5718 & \textbf{0.0945} & 0.5737 & 0.2635 & 0.2596 \\
+$\|q_v\|_{L_1}$ & 0.4892 & 0.9407 & 4.4998 & \textbf{0.2033} & 4.3354 & 1.3222 & 0.2886 \\
+$\|\tilde\Omega\|$ RMS, $t\ge2$\,s [rad/s] & 0.163 & 0.438 & 1.985 & \textbf{0.075} & 1.719 & 0.697 & 0.136 \\
+$\|\tau\|_{\max}$ [N\,m] & 0.892 & 0.907 & \textbf{0.190} & 0.445 & 0.337 & 0.532 & 1.300 \\
+$\|\tau\|_{L_1}$ [N\,m\,s] & 2.120 & 2.198 & 1.522 & \textbf{1.133} & 2.173 & 2.396 & 3.150 \\
+$\|\tau\|_{L_2}^2$ [N$^2$m$^2$s] & 0.4432 & 0.4692 & 0.2263 & \textbf{0.1266} & 0.4703 & 0.5332 & 0.9252 \\
+TV($\tau$) [N\,m] & 10.20 & 10.35 & 5.30 & \textbf{5.16} & 113.61 & 11.15 & 135.48 \\
+$\|\dot\tau\|_{\max}$ [N\,m/s] & 11.5 & 12.7 & \textbf{3.6} & 5.1 & 81.7 & 5.8 & 251.0 \\
+saturation [\%] & 15.5 & 9.4 & 0.6 & 2.0 & \textbf{0.0} & 14.5 & 32.0 \\
+\bottomrule
+\end{tabular}
+\\[2pt]\footnotesize Custom modules: exact $\Omega_d$, $\dot\Omega_d$ generated in the module; PX4 native: the same $Q_d(t)$ streamed at 50\,Hz.
+\end{table}

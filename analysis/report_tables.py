@@ -19,12 +19,12 @@ MD_LABELS = {k: v[0].replace("$", "").replace("\\|", "|").replace("\\,", " ").re
              for k, v in METRIC_LABELS.items()}
 MD_LABELS.update({"ts_abs005": "t_s (|q_e| < 0.05) [s]", "rho": "ρ = |Ω(0)| [rad/s]", "delta_q0e": "δ = q0e(0)", "qv_rms": "|q_e| RMS",
                   "qv_ss": "|q_e| steady (payload on)", "qv_peak_deg": "peak error [deg]"})
-ORDER = ["lipschitz", "lipschitz_ff1", "lipschitz_ff0", "native", "pd", "ftsmc", "ftsmc_bl"]
+ORDER = ["lipschitz", "lipschitz_ff1", "lipschitz_ff0", "lipschitz_half", "native", "pd", "ftsmc", "ftsmc_bl"]
 
 
 def md_table(rows, metrics, title):
     ctrls = [c for c in ORDER if c in rows]
-    lab = {**CONTROLLER_LABELS, "lipschitz_ff1": "Proposed (dΩ_d = 0)", "lipschitz_ff0": "Proposed (Ω_d = dΩ_d = 0)"}
+    lab = {**CONTROLLER_LABELS, "lipschitz_ff1": "Proposed (dΩ_d = 0)", "lipschitz_ff0": "Proposed (Ω_d = dΩ_d = 0)", "lipschitz_half": "Proposed (A = π/4)"}
     lines = [f"**{title}**", "", "| Metric | " + " | ".join(lab[c] for c in ctrls) + " |", "|---|" + "---|" * len(ctrls)]
     for m in metrics:
         fmt = METRIC_LABELS.get(m, ("", "{:.3f}", "min"))[1]
@@ -62,6 +62,15 @@ def main():
         s4 = json.load(open(OUT / "s4_metrics.json"))
         out.append(md_table(s4, ["qv_peak", "qv_ss", "qv_L1", "ITAE", "recovery_mean", "recovery_max", "w_max", "tau_max", "tau_L1", "TV_tau", "taudot_max", "pos_rmse", "pos_max", "sat_frac"],
                             "S4: 100 g payload 10 cm off-centre (attach 3 s, detach 13 s)"))
+    if (OUT / "s5_metrics.json").exists():
+        s5 = json.load(open(OUT / "s5_metrics.json"))
+        MD_LABELS.update({"qv_rms_ss": "|q_e| RMS, t ≥ 2 s", "qv_peak_ss": "|q_e| max, t ≥ 2 s", "qv_peak_ss_deg": "max error, t ≥ 2 s [deg]",
+                          "t_conv": "t_conv [s]", "wt_rms_ss": "|Ω~| RMS, t ≥ 2 s [rad/s]"})
+        for k in ("qv_rms_ss", "qv_peak_ss", "qv_rms"):
+            METRIC_LABELS[k] = ("", "{:.4f}", "min")
+        METRIC_LABELS["qv_peak_ss_deg"] = ("", "{:.1f}", "min"); METRIC_LABELS["t_conv"] = ("", "{:.2f}", "none"); METRIC_LABELS["wt_rms_ss"] = ("", "{:.3f}", "min")
+        out.append(md_table(s5, ["qv_rms_ss", "qv_peak_ss", "qv_peak_ss_deg", "t_conv", "qv_rms", "qv_peak", "wt_rms_ss", "tau_max", "tau_L1", "TV_tau", "taudot_max", "sat_frac"],
+                            "S5: analytic tracking reference of the paper (yaw ±90°, pitch ±45°, ω = 1.6 rad/s), 3 periods"))
     (OUT / "report_tables.md").write_text("\n".join(out))
     print("wrote", OUT / "report_tables.md")
 

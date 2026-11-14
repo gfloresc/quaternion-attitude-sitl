@@ -1,0 +1,27 @@
+{
+  "scenario": "s5",
+  "controller": "pd",
+  "alt": 40.0,
+  "amp": 1.5707963267948966,
+  "om": 1.6,
+  "periods": 3.0,
+  "overrides": {},
+  "t_sim_start_approx": 40.012,
+  "duration": 11.780972450961723,
+  "state_at_end": {
+    "alt_m": 31.027488708496094,
+    "speed": 4.753985202268676,
+    "north": 0.1985686719417572,
+    "east": 13.855792999267578
+  },
+  "ulog": "/home/gera/Projects/quaternion-attitude-sitl/logs/s5/pd.ulg",
+  "recordings": [
+    {
+      "camera": "follow",
+      "file": "/home/gera/Projects/quaternion-attitude-sitl/logs/s5/pd_follow.mp4",
+      "t_sim_start": 38.088,
+      "t_wall_start": 1794688884.4725091,
+      "t_sim_stop": 53.808
+    }
+  ]
+}

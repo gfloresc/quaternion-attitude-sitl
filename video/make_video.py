@@ -40,6 +40,7 @@ W, H = ov.W, ov.H
 CTRL_DESC = {"lipschitz": ("Proposed", "Lipschitz quaternion feedback · Eq. (43)"),
              "native": ("PX4 native", "Attitude P + rate PID cascade · default x500 gains"),
              "lipschitz_ff1": ("Proposed", "Lipschitz quaternion feedback · Eq. (43), dΩ_d = 0"),
+             "lipschitz_ff0": ("Proposed, no feedforward", "Eq. (43) with Ω_d = dΩ_d = 0"),
              "pd": ("PD", "Quaternion / geometric PD · same torque budget"),
              "ftsmc": ("QFTSMC", "Quaternion fixed-time sliding mode · raw sign")}
 
@@ -80,6 +81,8 @@ def ref_time(scenario, name):
         m = json.load(open(ROOT / "analysis/out/s3_metrics.json"))
         ctrl, per = name.rsplit("_T", 1)
         return float(m[per][ctrl]["window"][0])
+    if scenario == "s5":
+        return float(json.load(open(ROOT / "analysis/out/s5_metrics.json"))[name]["t0"])
     raise KeyError(scenario)
 
 
@@ -240,9 +243,10 @@ def flight_shot(shot: Shot, meta, first_seen: set):
     s = shot.spec; scenario = s["scenario"]; ctrl = s["controller"]
     suffix = (f"_T{s['period']}" if "period" in s else "") + ("_yawhold" if s.get("yawhold") else "")
     names = [f"{ctrl}_{a}" for a in s["angles"]] if "angles" in s else [ctrl + suffix]
-    camera = "follow" if scenario in ("s2", "s3") else "tripod"
+    camera = "follow" if scenario in ("s2", "s3", "s5") else "tripod"
     a, b = s["window"]; speed = float(s.get("speed", 1.0))
     show_lt = ctrl not in first_seen; first_seen.add(ctrl)
+    ov.hud_reserve_disturbance_row(CTRL_DESC[ctrl][0], scenario in ("s1", "s4"))
     images = []
     for name in names:
         rec = recording(scenario, name, camera)
@@ -320,9 +324,15 @@ def grid_shot(shot: Shot, meta):
     for c in ctrls:
         rec = recording(scenario, c, "tripod"); t0 = ref_time(scenario, c)
         tiles[c] = (rec, t0, npz(scenario, c))
+    ov.hud_reserve_disturbance_row("4 controllers")
     pip = None
     if "qe" in s.get("pip", []):
-        pip = render_pip({c: (tiles[c][2]["t"], tiles[c][2]["qv"]) for c in ctrls}, "qe4", a, b, OUT / f"pip_{shot.id}.png")
+        hline = None
+        if scenario == "s1":   # residual of a law without integral action under the constant bias of the schedule
+            bias = np.linalg.norm(yaml.safe_load(open(ROOT / "scenarios/disturbance.yaml"))["bias"])
+            k3 = yaml.safe_load(open(ROOT / "scenarios/gains.yaml"))["controllers"]["lipschitz"]["MC_QL_K3"]
+            hline = (bias / k3, r"$\|\Delta_0\|/k_3$")
+        pip = render_pip({c: (tiles[c][2]["t"], tiles[c][2]["qv"]) for c in ctrls}, "qe4", a, b, OUT / f"pip_{shot.id}.png", hline=hline)
     images = []
     pos = [(8, 8), (8 + 940 + 8, 8), (8, 8 + 520 + 8), (8 + 940 + 8, 8 + 520 + 8)]
     for (ta, tb, sp) in segs:
@@ -492,9 +502,11 @@ def main():
         starts.append(starts[-1] + d - 0.4)
     write_srt(shots, starts, OUT / "paper_video.srt")
     run([ffmpeg(), "-y", "-hide_banner", "-loglevel", "error", "-i", str(OUT / "paper_video.mp4"),
-         "-vf", f"subtitles={OUT / 'paper_video.srt'}:force_style='FontName=Inter,FontSize=20,PrimaryColour=&H00FFFFFF,OutlineColour=&H00333333,Outline=1.5,BorderStyle=1,Alignment=2,MarginV=40'",
+         "-vf", f"subtitles={OUT / 'paper_video.srt'}:force_style='FontName=Inter,FontSize=11,PrimaryColour=&H00333333,OutlineColour=&H18FFFFFF,BackColour=&HFF000000,BorderStyle=3,Outline=3,Shadow=0,Alignment=2,MarginV=14'",
          "-c:v", "libx264", "-crf", "18", "-preset", "slow", "-pix_fmt", "yuv420p", "-c:a", "copy", str(OUT / "paper_video_subtitled.mp4")])
     contact_sheet(shots, OUT / "contact_sheet.png")
+    for d in OUT.glob("tmp*"):   # extracted source frames (clip_frames)
+        shutil.rmtree(d, ignore_errors=True)
     total = sum(durs) - 0.4 * (len(durs) - 1)
     print(f"total duration {int(total//60)}:{total%60:04.1f}  -> {OUT/'paper_video.mp4'}")
 

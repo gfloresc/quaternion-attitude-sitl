@@ -50,7 +50,7 @@ Individual steps:
 ```bash
 make test-law     # gtest: law_check.csv reproduced in float/double (SPEC Sec. 3)
 make px4          # PX4 SITL binary with the four controllers and the Gazebo plugin
-make matrix       # scenarios/run_all.py: S1, S2 (90/120/150), S3 (T = 6, 4 s), S4
+make matrix       # scenarios/run_all.py: S1, S2 (90/120/150), S3 (T = 6, 4 s), S4, S5 (analytic reference)
 make analysis     # metrics JSON + LaTeX tables + PDF figures in analysis/out, analysis/figures
 make video        # video/ pipeline (see video/README.md)
 ```
@@ -73,6 +73,7 @@ conditions (54), (55), (59) of the paper for the proposed controller.
 | S2 recovery from 90° / 150°: t_s [s] | 0.86 / 1.02 | 0.65 / 0.80 | 1.02 / 1.08 | 0.91 / 1.11 |
 | S2 peak torque [N m] (custom laws limited to 1.3) | 1.30 | 1.82 | 0.95 | 0.96 |
 | S3 figure-eight 6 s, yaw held: RMS attitude error | 0.053 (dΩ_d = 0) | 0.109 | 0.050 | 0.033 |
+| S5 paper's analytic reference, exact feedforward: steady RMS error / TV(τ) [N m] | 0.027 / 10 | 0.39 / 114 | 0.096 / 11 | 0.007 / 135 |
 
 The proposed law is the fastest of the budget-limited laws in the large-angle recovery and
 keeps a smooth torque (the raw sliding mode chatters at ±0.5 N m); it has no integral action,

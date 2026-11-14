@@ -96,8 +96,9 @@ class SimSession:
         # parameters applied by rcS at boot (before the logger starts): export PX4_PARAM_<name>=<value>
         for k, v in self.boot_params.items():
             env[f"PX4_PARAM_{k}"] = str(v)
+        # -d: no interactive pxh shell (with stdin closed it prints its prompt in a busy loop, ~1 GB per run)
         self.px4_log = open(log_dir / "px4.log", "w")
-        self.px4 = subprocess.Popen([str(BUILD / "bin/px4")], cwd=BUILD / "rootfs", env=env,
+        self.px4 = subprocess.Popen([str(BUILD / "bin/px4"), "-d"], cwd=BUILD / "rootfs", env=env,
                                     stdin=subprocess.DEVNULL, stdout=self.px4_log, stderr=subprocess.STDOUT)
         self.t_start = time.time()
         log(f"gz world '{self.world}' and PX4 ({self.model}) started")

@@ -1,0 +1,19 @@
+{
+  "scenario": "s5",
+  "controller": "lipschitz",
+  "alt": 40.0,
+  "amp": 0.7854,
+  "om": 1.6,
+  "periods": 3.0,
+  "overrides": {},
+  "t_sim_start_approx": 39.724,
+  "duration": 11.780972450961723,
+  "state_at_end": {
+    "alt_m": 40.31660842895508,
+    "speed": 2.4540225642927616,
+    "north": 1.2449305057525635,
+    "east": 8.96341609954834
+  },
+  "ulog": "/home/gera/Projects/quaternion-attitude-sitl/logs/s5/lipschitz_half.ulg",
+  "recordings": []
+}

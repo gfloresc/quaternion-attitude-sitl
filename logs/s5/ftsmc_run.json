@@ -1,0 +1,27 @@
+{
+  "scenario": "s5",
+  "controller": "ftsmc",
+  "alt": 40.0,
+  "amp": 1.5707963267948966,
+  "om": 1.6,
+  "periods": 3.0,
+  "overrides": {},
+  "t_sim_start_approx": 40.547999999999995,
+  "duration": 11.780972450961723,
+  "state_at_end": {
+    "alt_m": 40.40936279296875,
+    "speed": 2.2397896444658225,
+    "north": -1.2170023918151855,
+    "east": 0.5549035668373108
+  },
+  "ulog": "/home/gera/Projects/quaternion-attitude-sitl/logs/s5/ftsmc.ulg",
+  "recordings": [
+    {
+      "camera": "follow",
+      "file": "/home/gera/Projects/quaternion-attitude-sitl/logs/s5/ftsmc_follow.mp4",
+      "t_sim_start": 38.62,
+      "t_wall_start": 1794689012.9948661,
+      "t_sim_stop": 54.328
+    }
+  ]
+}

@@ -41,7 +41,8 @@ def main():
         ratio = tv["ftsmc"] / tv["lipschitz"]
         n.append(dict(id="s1_grid", text=f"Under the same schedule, the native cascade recovers in {num(s1['native']['recovery_max'])} seconds, "
                       f"the PD in {num(s1['pd']['recovery_max'])}, and the sliding-mode controller in {num(s1['ftsmc']['recovery_max'])}, "
-                      f"but with a torque total variation {num(ratio,1)} times larger."))
+                      f"but with a torque total variation {num(ratio,1)} times larger. Without integral action, the proposed law and the PD "
+                      f"keep the offset that the theory predicts for a constant bias: the bias divided by k three."))
     if s2 and "90" in s2 and "lipschitz" in s2["90"]:
         r = s2["90"]["lipschitz"]
         n.append(dict(id="s2", text=f"Released at 90 degrees of roll, the vehicle is level in {num(r['ts_5pct'])} seconds, losing "
@@ -51,6 +52,11 @@ def main():
         r = s3[key]; prop = "lipschitz_ff1" if "lipschitz_ff1" in r else "lipschitz"
         n.append(dict(id="s3", text=f"On a figure-eight with a six-second period, the RMS attitude tracking error is "
                       f"{num(r[prop]['qv_rms'],3)}, versus {num(r['native']['qv_rms'],3)} for the native cascade, within the same torque budget."))
+    s5 = json.load(open(OUT / "s5_metrics.json")) if (OUT / "s5_metrics.json").exists() else {}
+    if "lipschitz" in s5:
+        r = s5["lipschitz"]
+        n.append(dict(id="s5", text=f"On the tracking reference of the paper, ninety degrees of yaw and forty-five of pitch, with the exact feedforward "
+                      f"of Theorem 2, the error converges in {num(r['t_conv'],1)} seconds and then stays below {num(r['qv_peak_ss_deg'],1)} degrees."))
     s4 = json.load(open(OUT / "s4_metrics.json")) if (OUT / "s4_metrics.json").exists() else {}
     if "lipschitz" in s4:
         n.append(dict(id="s4", text=f"A 100 gram payload shifted ten centimetres off-centre is absorbed as a constant torque bias: without "
