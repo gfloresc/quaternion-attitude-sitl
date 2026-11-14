@@ -502,7 +502,7 @@ def main():
         starts.append(starts[-1] + d - 0.4)
     write_srt(shots, starts, OUT / "paper_video.srt")
     run([ffmpeg(), "-y", "-hide_banner", "-loglevel", "error", "-i", str(OUT / "paper_video.mp4"),
-         "-vf", f"subtitles={OUT / 'paper_video.srt'}:force_style='FontName=Inter,FontSize=11,PrimaryColour=&H00333333,OutlineColour=&H18FFFFFF,BackColour=&HFF000000,BorderStyle=3,Outline=3,Shadow=0,Alignment=2,MarginV=14'",
+         "-vf", f"subtitles={OUT / 'paper_video.srt'}:fontsdir={HERE / 'fonts'}:force_style='FontName=Inter,FontSize=10,PrimaryColour=&H00333333,BackColour=&H14FFFFFF,OutlineColour=&H14FFFFFF,BorderStyle=4,Outline=0,Shadow=3,Alignment=2,MarginV=12'",
          "-c:v", "libx264", "-crf", "18", "-preset", "slow", "-pix_fmt", "yuv420p", "-c:a", "copy", str(OUT / "paper_video_subtitled.mp4")])
     contact_sheet(shots, OUT / "contact_sheet.png")
     for d in OUT.glob("tmp*"):   # extracted source frames (clip_frames)
