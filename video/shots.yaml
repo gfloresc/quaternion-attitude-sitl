@@ -1,65 +1,66 @@
-# Shot list for the paper video (video/STYLE.md Sec. 3). Each shot names the scenario run
-# whose ULog/recording it uses, the sim-time window [start, stop] relative to the run's
-# reference instant (S1: schedule activation; S2: setpoint step; S3: start of the recorded
-# laps), the playback speed and the overlays. video/make_video.py reads this file.
-#
-# Recordings are produced by scenarios/record_*.py (gz CameraVideoRecorder, tripod camera,
-# 1920x1080 @ 60 fps, sim time) and stored in video/shots/<name>.mp4 with their sim-time
-# stamps in video/shots/<name>.json; HUD and PiP plots are regenerated from the ULog.
+# Shot list of the paper video (read by video/make_video.py).  Flight and comparison shots name
+# the scenario run whose recording and ULog they use and the sim-time window [start, stop]
+# relative to the run's reference instant (S1/S4: schedule activation; S2: setpoint step;
+# S3: start of the recorded laps; S5: start of the analytic reference).  `chapter` entries go
+# to video/out/chapters.txt (YouTube chapters).
 fps: 30
 resolution: [1920, 1080]
 shots:
   - id: title
-    kind: card
-    duration: 6.0
-  - id: ch1
-    kind: chapter
-    number: 1
-    title: "The controller"
-    subtitle: "Static Lipschitz quaternion feedback"
-    duration: 2.5
+    kind: cover
+    duration: 7.0
+    chapter: "Title"
   - id: formula
     kind: formula
     duration: 21.5
-    background: shots/static_x500.png   # frame of the setup recording (scenarios/record_setup.py)
-  - id: ch2
-    kind: chapter
-    number: 2
-    title: "Setup"
-    subtitle: "PX4 SITL · Gazebo Harmonic · x500"
-    duration: 2.5
+    background: shots/static_x500.png
+    chapter: "The control law"
+  - id: card_setup
+    kind: card
+    kicker: "Setup"
+    title: "PX4 software in the loop"
+    body: "x500 quadrotor in Gazebo. One module replaces the attitude and rate loops of PX4;\nthe position loop is the standard one."
+    duration: 4.0
+    chapter: "Setup"
   - id: setup
     kind: clip
     source: logs/setup/setup_orbit_follow.mp4
     start: 1.0
-    duration: 17.5
-  - id: ch3
-    kind: chapter
-    number: 3
-    title: "Hover under torque disturbances"
-    subtitle: "Scenario S1"
-    duration: 2.5
+    duration: 12.0
+    caption: ["Simulation", "PX4 v1.17, Gazebo Harmonic, x500"]
+  - id: card_s1
+    kind: card
+    kicker: "Disturbance rejection"
+    title: "Hover under torque pulses"
+    body: "Physical torques applied to the vehicle in Gazebo, up to 0.6 N m,\nhalf of the roll authority."
+    duration: 4.0
+    chapter: "Hover under torque pulses"
   - id: s1_proposed
     kind: flight
     scenario: s1
     controller: lipschitz
-    window: [1.5, 17.0]
-    slowmo: {window: [14.9, 15.6], speed: 0.25}
-    pip: ["qe", "tau"]
-    lower_third: lipschitz
-  - id: s1_grid
-    kind: grid
+    window: [1.5, 13.5]
+    plots: ["qe", "tau"]
+    caption: ["Proposed controller", "Lipschitz quaternion feedback"]
+    disturbance_label: "Torque pulse"
+  - id: s1_compare
+    kind: compare
     scenario: s1
-    controllers: [lipschitz, native, pd, ftsmc]
-    window: [2.5, 17.5]
+    controllers: [lipschitz, ftsmc]
+    kicker: "Comparison"
+    headline: "Same torque pulses, same torque limit"
+    window: [8.5, 17.5]
     slowmo: {window: [14.9, 15.6], speed: 0.25}
-    pip: ["qe"]
-  - id: ch4
-    kind: chapter
-    number: 4
+    plots: ["tau"]
+    readout: "recovery {recovery_max:.2f} s      torque variation {TV_tau:.0f} N m"
+    chapter: "Proposed vs. sliding mode"
+  - id: card_s2
+    kind: card
+    kicker: "Regulation"
     title: "Large-angle recovery"
-    subtitle: "Scenario S2"
-    duration: 2.5
+    body: "The vehicle is released at 90°, 120° and 150° of roll."
+    duration: 3.5
+    chapter: "Large-angle recovery"
   - id: s2
     kind: flight
     scenario: s2
@@ -67,39 +68,47 @@ shots:
     angles: [90, 120, 150]
     window: [-0.5, 2.0]
     speed: 0.5
-    pip: ["qe", "tau"]
+    plots: ["qe", "tau"]
     hud_altitude: true
-  - id: ch5
-    kind: chapter
-    number: 5
-    title: "Aggressive tracking"
-    subtitle: "Scenario S3"
-    duration: 2.5
+    caption: ["Proposed controller", "Released at {angle}° of roll"]
+    caption_seconds: 4.5
+  - id: card_s5
+    kind: card
+    kicker: "Tracking"
+    title: "The tracking reference of the paper"
+    body: "Yaw ±90° and pitch ±45°, with the exact feedforward of Theorem 2."
+    duration: 3.5
+    chapter: "Attitude tracking"
+  - id: s5_compare
+    kind: compare
+    scenario: s5
+    controllers: [lipschitz, ftsmc, pd, native]
+    kicker: "Comparison"
+    headline: "Same reference, same torque limit"
+    window: [-1.0, 11.5]
+    speed: 0.7
+    plots: ["qe", "tau"]
+    readout: "error {qv_rms_ss:.3f}    torque var. {TV_tau:.0f} N m"
   - id: s3
     kind: flight
     scenario: s3
     controller: lipschitz_ff1     # the recommended setting on a position-loop reference (report.md dev. 15)
     period: 6
-    yawhold: true                 # yaw held: the clean tilt-tracking comparison (dev. 13)
-    window: [0.0, 18.0]
-    pip: ["qe4"]
-  - id: s5
-    kind: flight
-    scenario: s5
-    controller: lipschitz         # the paper's analytic reference with exact Omega_d, dOmega_d (Theorem 2)
-    window: [-1.0, 11.5]
-    pip: ["qe", "tau"]
+    yawhold: true
+    window: [0.0, 14.0]
+    plots: ["qe"]
+    caption: ["Proposed controller", "Figure-eight with the PX4 position loop"]
+    chapter: "Figure-eight"
   - id: s4
     kind: flight
     scenario: s4
     controller: lipschitz
-    window: [1.0, 14.0]
-    pip: ["qe", "tau"]
-    optional: true
-  - id: results
-    kind: table
-    scenario: s1
-    duration: 15.0
+    window: [1.0, 14.5]
+    plots: ["qe", "tau"]
+    caption: ["Proposed controller", "100 g payload, 10 cm off-centre"]
+    disturbance_label: "Payload attached"
+    chapter: "Off-centre payload"
   - id: end
-    kind: card
-    duration: 5.0
+    kind: end
+    duration: 7.0
+    chapter: "Code"

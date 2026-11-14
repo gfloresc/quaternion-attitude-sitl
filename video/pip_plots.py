@@ -1,9 +1,10 @@
-"""PiP plot cards for the video: |q_e| and |tau| (or four |q_e| traces) versus time in the
-paper's figure style (matplotlib + LaTeX, black / #0072BD, Times math), rendered once per
-shot as a PNG at 2x the card size; the time cursor is drawn per frame by the compositor.
+"""Plots of the video panels: |q_e| and |tau| versus time (one or several controllers),
+rendered once per shot as a transparent PNG; the time cursor is drawn per frame by the
+compositor from the axes box returned here.
 
-Usage (module): render_pip(signals, kind, t0, t1, out_png)
-  signals: {label: (t, y)} ; kind: "qe" | "tau" | "qe4"
+Usage (module): img, box = render_plot(signals, kind, t0, t1, out_png, size=(640, 320))
+  signals: {controller: (t, y)} ; kind: "qe" | "tau"
+  box: (x0, x1, y0, y1) of the axes in image fractions (origin top-left)
 """
 from __future__ import annotations
 
@@ -11,36 +12,44 @@ import sys
 from pathlib import Path
 
 import numpy as np
+from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "analysis"))
 import figstyle as fs  # noqa: E402  (sets rcParams, pdf backend; we save PNG)
 import matplotlib.pyplot as plt  # noqa: E402
 
-CARD_W, CARD_H = 540, 280   # inner size in px (card is 560x300)
-DPI = 200
+YLABEL = {"qe": r"$\|q_e\|_2$", "tau": r"$\|\tau\|_2$ [N\,m]"}
+# several controllers on one axes: the video colours (proposed blue, on top)
+MULTI = {"lipschitz": dict(color="#0072BD", lw=1.5, zorder=5), "lipschitz_ff1": dict(color="#0072BD", lw=1.5, zorder=5),
+         "ftsmc": dict(color="#D95319", lw=0.9, zorder=2), "pd": dict(color="#141414", lw=1.0, zorder=3),
+         "native": dict(color="#7D7D7D", lw=1.0, zorder=1)}
 
 
-def render_pip(signals: dict, kind: str, t0: float, t1: float, out_png: Path, ylabel: str | None = None, hline: tuple | None = None):
-    fig, ax = plt.subplots(figsize=(CARD_W / DPI * 2, CARD_H / DPI * 2), dpi=DPI)
-    for label, (t, y) in signals.items():
-        st = fs.STYLE.get(label, dict(color=fs.BLACK, ls="-", lw=1.1, label=label))
+def render_plot(signals: dict, kind: str, t0: float, t1: float, out_png: Path, size=(640, 320), labels: dict | None = None,
+                hline: tuple | None = None, ylim: tuple | None = None, legend: bool = True):
+    ppi = 130   # panel pixels per figure inch: sets the text size in the panel; rendered at 2x and downsampled
+    dpi = 2 * ppi
+    fig, ax = plt.subplots(figsize=(size[0] / ppi, size[1] / ppi), dpi=dpi)
+    multi = len(signals) > 1
+    for c, (t, y) in signals.items():
         m = (t >= t0) & (t <= t1)
+        st = dict(MULTI.get(c, dict(color="k", lw=1.1))) if multi else dict(color="k", lw=1.1)
+        if multi:
+            st["label"] = (labels or {}).get(c, c)
         ax.plot(t[m], y[m], **st)
-    if hline is not None:   # (level, LaTeX label): e.g. the residual |Delta_0|/k_3 predicted for a constant bias
+    if hline is not None:
         ax.axhline(hline[0], color=fs.GRAY, ls="--", lw=0.7, zorder=0)
         ax.annotate(hline[1], xy=(t0 + 0.02 * (t1 - t0), hline[0]), xytext=(0, 2), textcoords="offset points", fontsize=7, color=fs.GRAY, va="bottom")
     ax.set_xlim(t0, t1)
-    ax.set_xlabel(r"$t$ [s]")
-    ax.set_ylabel(ylabel or {"qe": r"$\|q_e\|_2$", "tau": r"$\|\tau\|_2$ [N\,m]", "qe4": r"$\|q_e\|_2$"}[kind])
-    if len(signals) > 1:
-        ax.legend(loc="upper right", fontsize=6)
+    if ylim:
+        ax.set_ylim(*ylim)
+    ax.set_xlabel(r"$t$ [s]"); ax.set_ylabel(YLABEL[kind])
+    if multi and legend:
+        ax.legend(loc="upper right", fontsize=7, ncol=len(signals) if len(signals) <= 2 else 2)
     fig.tight_layout(pad=0.4)
-    fig.savefig(out_png, dpi=DPI, transparent=True)
+    p = ax.get_position()
+    with plt.rc_context({"savefig.bbox": "standard"}):   # keep the figure box: the axes box places the time cursor
+        fig.savefig(out_png, dpi=dpi, transparent=True)
     plt.close(fig)
-    return out_png
-
-
-def cursor_x(t: float, t0: float, t1: float, plot_box: tuple) -> int:
-    """x pixel of the time cursor inside the card given the axes box (x0, x1) in px."""
-    x0, x1 = plot_box
-    return int(x0 + (x1 - x0) * (t - t0) / (t1 - t0))
+    img = Image.open(out_png).convert("RGBA").resize(size, Image.LANCZOS)
+    return img, (p.x0, p.x1, 1 - p.y1, 1 - p.y0)

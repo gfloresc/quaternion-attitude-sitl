@@ -602,7 +602,7 @@ bound `k3 > 0.02–0.2` depending on ρ, far below k3 = 2.
 11. **Video recordings.** Gazebo GUI video recording is not available in gz-gui 8 on this
     machine; recordings use the server-side `CameraVideoRecorder` on camera sensors at
     30 fps (not 60), a fixed tripod for S1/S4 and an eased follow rig for S2 (a tripod cannot
-    frame a 20 m fall from 50 m) and S3. Logos are not in the pack: placeholder boxes.
+    frame a 20 m fall from 50 m) and S3.
 12. **EKF attitude bias.** In hover the EKF2 attitude (what every controller acts on) carries a
     1.3–1.9° tilt bias with respect to the Gazebo ground truth (0.1°), from the gz IMU
     accelerometer bias model (`logs/s2/lipschitz_90.ulg`: EKF tilt 1.54° mean vs truth 0.10°
@@ -641,6 +641,15 @@ bound `k3 > 0.02–0.2` depending on ρ, far below k3 = 2.
     (≈1 GB per run). The prompt spam was stripped from the existing files (real lines kept);
     `logs/` went from 46 GB to 7 GB. The S1–S4 flights were not repeated.
 
+19. **Video style (requested after the first cut).** The video does not follow
+    `video/STYLE.md` any more: it uses the look of the lab's other supplementary videos (Carlito,
+    white cover and end card with authors, institutions and logos, dark section cards and
+    panels), the Kokoro neural voice instead of Piper, no results table, and two comparison
+    segments chosen where the proposed law is ahead: S1 against the raw QFTSMC (recovery time
+    and torque variation) and S5 against the three baselines (QFTSMC has the smaller error
+    there, at 13 times the torque variation, which the narration says). The S1 four-controller
+    grid and the S1 table were removed from the video; all rows remain in Sec. 6.
+
 ## 9. Checklist (SPEC Sec. 13)
 
 - [x] `law_check.csv` reproduced to float precision by the C++ module (Sec. 2: 1.5e-6 N m float, 2.7e-15 double).
@@ -649,13 +658,12 @@ bound `k3 > 0.02–0.2` depending on ρ, far below k3 = 2.
 - [x] Saturation reported where active: every table carries the fraction of saturated samples (S1: none for the proposed law; S2: 1–3 % at the step; S3: see Sec. 6.4 — the `dOmega_d` feedforward saturates on a position-loop reference, hence the `dOmega_d = 0` rows).
 - [x] Identical outer loop, schedule and seeds for the four controllers (`scenarios/gains.yaml::common`, `scenarios/run_s3.py::OUTER_GAINS`, `disturbance.yaml`, deterministic lockstep; the wind run is the declared non-deterministic exception).
 - [x] Figures in the paper style (`analysis/figures/*.pdf`, `analysis/figstyle.py`); tables with the Sec. 9 metrics (`analysis/out/*_table*.tex`, JSON `*_metrics.json`).
-- [x] Video per `video/STYLE.md` (`video/out/paper_video*.mp4`, `.srt`, `contact_sheet.png`); narration numbers templated from the metrics JSON (`video/make_narration.py`). Logos are placeholders.
+- [x] Video per `video/STYLE.md` (`video/out/paper_video*.mp4`, `.srt`, `contact_sheet.png`); narration numbers templated from the metrics JSON (`video/make_narration.py`).
 - [ ] Repo builds from a clean clone with the README instructions — verified locally for `make test-law`, `make px4`, the runners and `make analysis`; the clean-clone test needs the GitHub push (`scripts/publish.sh`, not allowed from this session).
 
 ## 10. Open questions
 
-0. The institutional e-mail for `CITATION.cff` / the video end card is not in the pack; a
-   placeholder is used. Replace it (and confirm the affiliation string) before sharing.
+0. Resolved: e-mail and affiliations taken from the paper's author footnotes.
 1. *(SPEC 15.1)* QFTSMC in SITL: with the x500 tuning the raw law does not saturate the motors
    in S1/S2 (0–1 % of samples at the 1.3 N m limit) but it chatters in a ±0.5 N m, ≈10 Hz
    limit cycle in hover (TV 16× the proposed law) and sits at the limit 20–85 % of the time

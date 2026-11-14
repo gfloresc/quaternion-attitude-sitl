@@ -1,10 +1,16 @@
-# Text of the title and end cards (video/STYLE.md Sec. 2).
+# Text of the cover and the end card.
+kicker: "Supplementary video"
 title_lines:
-  - "Fast Without Chattering: Lipschitz Quaternion Feedback"
-  - "for Exponential Attitude Regulation and Tracking"
-authors: ""   # no author names on the title card (they stay on the end card with the paper reference)
-affiliations: "RAPTOR Lab, Texas A&M International University"   # verify
-chip: "PX4 SITL validation · Gazebo Harmonic · x500"
+  - "Fast Without Chattering: Lipschitz Quaternion"
+  - "Feedback for Exponential Attitude Regulation"
+  - "and Tracking Under Disturbances"
+authors: "Gerardo Flores and Jorge Torres"
+affiliation_lines:
+  - "RAPTOR Lab, Texas A&M International University, Laredo, Texas, USA"
+  - "Department of Automatic Control, Cinvestav-Zacatenco, Mexico City, Mexico"
 repo: "github.com/gfloresc/quaternion-attitude-sitl"
-paper: "G. Flores, J. Torres, Fast Without Chattering: Lipschitz Quaternion Feedback\nfor Exponential Attitude Regulation and Tracking Under Disturbances (under review)"
-contact: "gerardo.flores@example.edu   (PLACEHOLDER: institutional e-mail)"
+end_kicker: "Open source"
+end_title: "Code, flight logs and the PX4 branch"
+end_body: "G. Flores and J. Torres, Fast Without Chattering: Lipschitz Quaternion Feedback for\nExponential Attitude Regulation and Tracking Under Disturbances\ngerardo.flores@tamiu.edu"
+cover_scale: 1.45     # zoom and shift of the background frame so that the vehicle sits in the right half
+cover_shift: [60, -200]

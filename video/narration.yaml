@@ -1,34 +1,32 @@
-voice: en_US-ryan-high
+voice: af_heart
 shots:
 - id: title
-  text: 'Fast without chattering: a Lipschitz quaternion attitude controller, validated in PX4 software-in-the-loop.'
+  text: This video presents a Lipschitz quaternion attitude controller, and its validation in PX4 software in the loop, on
+    the x500 quadrotor.
 - id: formula
   text: The control torque is a static, Lipschitz-continuous feedback of the quaternion and rate errors. No observer, no integrator,
-    no switching. The theorem gives semi-global exponential stability with explicit gain conditions.
+    no switching. The theorem gives semi-global exponential stability, with explicit gain conditions.
 - id: setup
-  text: We replace the PX4 attitude and rate loops by one module in the x500 quadrotor. The outer position loop is the standard
-    PX4 controller, identical for all runs. Disturbances are physical torques applied in Gazebo.
+  text: One module replaces the attitude and rate loops of PX4. The position loop is the standard one, identical in every
+    run.
 - id: s1_proposed
-  text: A zero point six newton metre pulse, half the vehicle's roll budget. The attitude error peaks at 6.8 degrees and is
-    recovered in 0.18 seconds. The torque command is smooth.
-- id: s1_grid
-  text: 'Under the same schedule, the native cascade recovers in 0.33 seconds, the PD in 0.40, and the sliding-mode controller
-    in 0.24, but with a torque total variation 15.7 times larger. Without integral action, the proposed law and the PD keep
-    the offset that the theory predicts for a constant bias: the bias divided by k three.'
+  text: A torque pulse of 0.6 newton metres, half of the roll authority. The attitude error peaks at 6.8 degrees, and is recovered
+    in 0.18 seconds. The torque command stays smooth.
+- id: s1_compare
+  text: Against a sliding-mode controller, under the same pulses, the proposed law recovers in 0.18 seconds instead of 0.24,
+    and its torque varies 16 times less.
 - id: s2
   text: Released at 90 degrees of roll, the vehicle is level in 0.86 seconds, losing 14.1 metres of altitude. The gain condition
     of Theorem 1 holds for this initial set.
+- id: s5_compare
+  text: On the tracking reference of the paper, with exact feedforward, the proposed law converges in 1.6 seconds, to an error
+    of 0.028. The PD stays at 0.096, and the native cascade does not follow. The sliding mode gets closer, with 13 times more
+    torque variation.
 - id: s3
-  text: On a figure-eight with a six-second period, the RMS attitude tracking error is 0.053, versus 0.109 for the native
-    cascade, within the same torque budget.
-- id: s5
-  text: On the tracking reference of the paper, ninety degrees of yaw and forty-five of pitch, with the exact feedforward
-    of Theorem 2, the error converges in 1.6 seconds and then stays below 5.7 degrees.
+  text: On a figure-eight flown with the PX4 position loop, the attitude tracking error is 0.053, half that of the native
+    cascade, within the same torque limit.
 - id: s4
-  text: 'A 100 gram payload shifted ten centimetres off-centre is absorbed as a constant torque bias: without integral action
-    the proposed law settles 5.4 degrees off, which the position loop compensates.'
-- id: results
-  text: In the hover scenario the proposed controller recovers fastest and the PD controller has the smoothest torque; the
-    proposed controller recovers in 0.18 seconds with a torque total variation of 24.3 newton metres.
+  text: A 100 gram payload, ten centimetres off-centre, acts as a constant torque. Without integral action, the attitude settles
+    5.4 degrees off, as the theory predicts, and the position loop compensates it.
 - id: end
-  text: Code, logs and the PX4 branch are available at the repository.
+  text: The code, the flight logs and the PX4 branch are available online.

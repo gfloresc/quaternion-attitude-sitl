@@ -5,8 +5,8 @@ type: software
 authors:
   - family-names: Flores
     given-names: Gerardo
-    email: gerardo.flores@example.edu   # PLACEHOLDER: replace with the institutional address (not in the pack)
-    affiliation: "RAPTOR Lab, Texas A&M International University"   # verify
+    email: gerardo.flores@tamiu.edu
+    affiliation: "RAPTOR Lab, School of Engineering, Texas A&M International University"
 repository-code: "https://github.com/gfloresc/quaternion-attitude-sitl"
 license: MIT
 version: 0.1.0
@@ -14,7 +14,7 @@ date-released: 2026-11-09
 contact:
   - family-names: Flores
     given-names: Gerardo
-    email: gerardo.flores@example.edu   # PLACEHOLDER: replace with the institutional address (not in the pack)
+    email: gerardo.flores@tamiu.edu
 preferred-citation:
   type: article
   title: "Fast Without Chattering: Lipschitz Quaternion Feedback for Exponential Attitude Regulation and Tracking Under Disturbances"
@@ -22,6 +22,7 @@ preferred-citation:
     - family-names: Flores
       given-names: Gerardo
     - family-names: Torres
-      given-names: J.
+      given-names: Jorge
+      affiliation: "Department of Automatic Control, CINVESTAV-Zacatenco"
   year: 2026
   notes: "Under review."

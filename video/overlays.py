@@ -1,196 +1,208 @@
-"""Overlay rendering for the paper video (video/STYLE.md): cards, chapter cards, lower
-thirds, HUD, captions and the PiP plot card, all as RGBA PIL images at 1920x1080 so that
-ffmpeg can overlay them.  Inter 400/600 for UI text; math is rendered with LaTeX by
-matplotlib (figstyle) to transparent PNGs.
+"""Drawing of the video: cover, section cards, end card, name tags, readout bars, lower
+thirds and plot panels, as RGBA PIL images at 1920x1080.
 
-Palette and sizes are the STYLE.md values.
+Same look as the lab's other supplementary videos: Carlito (metric clone of Calibri),
+left-aligned text, a white cover and end card with the paper's blue, dark section cards and
+dark translucent panels over the footage.
 """
 from __future__ import annotations
 
-import math
+import functools
 from pathlib import Path
 
+import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
 HERE = Path(__file__).resolve().parent
 W, H = 1920, 1080
-NAVY = (11, 61, 145, 255)
-TEXT = (51, 51, 51, 255)
-TEXT2 = (122, 122, 122, 255)
-RULE = (208, 212, 218, 255)
-RED = (200, 30, 30, 255)
-BG_TOP, BG_BOT = (247, 248, 250), (233, 236, 241)
-MARGIN_X, MARGIN_Y = 80, 60
-FONT_REG = str(HERE / "fonts/Inter-Regular.ttf")
-FONT_SEMI = str(HERE / "fonts/Inter-SemiBold.ttf")
+FONTS = {"sans": HERE / "fonts/Carlito-Regular.ttf", "bold": HERE / "fonts/Carlito-Bold.ttf",
+         "oblique": HERE / "fonts/Carlito-Italic.ttf"}
+LOGOS = [HERE / "assets/logos" / n for n in ("tamiu.png", "raptor_lab.png", "cinvestav.png")]  # skipped if missing
+DARK, ACCENT, LIGHT, GREY = (20, 22, 26), (90, 170, 255), (245, 245, 245), (185, 190, 198)
+WHITE, INK, INK_GREY, PAPER_BLUE = (255, 255, 255), (28, 30, 36), (95, 100, 110), (0, 114, 189)
+ALERT = (255, 110, 100)      # disturbance captions (on dark)
+PANEL = (240, 240, 240)      # plot panels
+# controller colours of the video (name tags and comparison plots)
+CTRL_RGB = {"lipschitz": (0, 114, 189), "lipschitz_ff1": (0, 114, 189), "lipschitz_ff0": (0, 114, 189),
+            "ftsmc": (217, 83, 25), "pd": (20, 20, 20), "native": (125, 125, 125)}
 
 
-def font(size: int, weight: int = 400) -> ImageFont.FreeTypeFont:
-    return ImageFont.truetype(FONT_SEMI if weight >= 600 else FONT_REG, size)
+@functools.lru_cache(maxsize=None)
+def font(key: str, size: float) -> ImageFont.FreeTypeFont:
+    return ImageFont.truetype(str(FONTS[key]), int(size))
 
 
 def ease(x: float) -> float:
-    """cubic in-out on [0,1]"""
     x = min(1.0, max(0.0, x))
     return 4 * x ** 3 if x < 0.5 else 1 - (-2 * x + 2) ** 3 / 2
 
 
-def background() -> Image.Image:
-    img = Image.new("RGBA", (W, H))
-    px = img.load()
-    for y in range(H):
-        a = y / (H - 1)
-        c = tuple(int(BG_TOP[i] * (1 - a) + BG_BOT[i] * a) for i in range(3)) + (255,)
-        for x in range(W):
-            px[x, y] = c
-    return img
+def window_alpha(t, t0, t1, ramp=0.3):
+    """1 inside [t0, t1] with linear fades of `ramp` seconds, 0 outside."""
+    return float(np.clip(min((t - t0) / ramp, (t1 - t) / ramp), 0.0, 1.0))
 
 
-_BG = None
+# ───────────────────────────── text with italic symbols ─────────────────────────────
+def _run_font(key, size):
+    if key == "sub":       # italic subscript
+        return font("oblique", 0.62 * size), 0.2 * size
+    return font(key, size), 0.0
 
 
-def bg() -> Image.Image:
-    global _BG
-    if _BG is None:
-        _BG = background()
-    return _BG.copy()
-
-
-def text_width(draw, s, f):
-    return draw.textbbox((0, 0), s, font=f)[2]
-
-
-def chip(draw, xy, label, f):
+def rich(draw, xy, parts, size, fill=LIGHT):
+    """One line of (string, font key) runs on a common baseline; returns its width."""
     x, y = xy
-    w = text_width(draw, label, f) + 28
-    h = f.size + 14
-    draw.rounded_rectangle([x, y, x + w, y + h], radius=h // 2, fill=NAVY)
-    draw.text((x + 14, y + 6), label, font=f, fill=(255, 255, 255, 255))
-    return w, h
+    base = y + font("sans", size).getmetrics()[0]
+    for txt, key in parts:
+        f, dy = _run_font(key, size)
+        draw.text((x, base + dy), txt, font=f, fill=fill, anchor="ls")
+        x += draw.textlength(txt, font=f)
+    return x - xy[0]
 
 
-def logo_placeholder(draw, x, y, text):
-    """Monochrome placeholder box, 72 px high (logos are not in the pack; flagged in the report)."""
-    w = 220
-    draw.rectangle([x, y, x + w, y + 72], outline=TEXT2, width=2)
-    f = font(20, 600)
-    draw.text((x + (w - text_width(draw, text, f)) / 2, y + 24), text, font=f, fill=TEXT2)
+def rich_width(draw, parts, size):
+    return sum(draw.textlength(txt, font=_run_font(key, size)[0]) for txt, key in parts)
 
 
-def title_card(title_lines: list[str], authors: str, affiliations: str, chip_text: str) -> Image.Image:
-    img = bg(); d = ImageDraw.Draw(img)
-    f_t = font(64, 600); f_a = font(30, 400); f_af = font(24, 400)
-    y = 300
-    for line in title_lines:
-        d.text(((W - text_width(d, line, f_t)) / 2, y), line, font=f_t, fill=TEXT); y += 80
-    y += 20
-    if authors:
-        d.text(((W - text_width(d, authors, f_a)) / 2, y), authors, font=f_a, fill=TEXT); y += 44
-    d.text(((W - text_width(d, affiliations, f_af)) / 2, y), affiliations, font=f_af, fill=TEXT2); y += 70
-    cw = text_width(d, chip_text, font(22, 600)) + 28
-    chip(d, ((W - cw) / 2, y), chip_text, font(22, 600))
-    logo_placeholder(d, MARGIN_X, H - MARGIN_Y - 72, "RAPTOR Lab")
-    logo_placeholder(d, W - MARGIN_X - 220, H - MARGIN_Y - 72, "TAMIU")
-    return img
+QE = [("‖", "sans"), ("q", "oblique"), ("e", "sub"), ("‖", "sans")]
+TAU = [("‖τ‖", "sans")]
 
 
-def chapter_card(number: int, title: str, subtitle: str) -> Image.Image:
-    img = bg(); d = ImageDraw.Draw(img)
-    f_n = font(30, 600); f_t = font(48, 600); f_s = font(26, 400)
-    y = 430
-    d.text((MARGIN_X + 120, y - 50), f"{number:02d}", font=f_n, fill=NAVY)
-    d.text((MARGIN_X + 120, y), title, font=f_t, fill=TEXT)
-    d.rectangle([MARGIN_X + 120, y + 70, MARGIN_X + 360, y + 72], fill=NAVY)
-    d.text((MARGIN_X + 120, y + 90), subtitle, font=f_s, fill=TEXT2)
-    return img
+# ───────────────────────────── panels ─────────────────────────────
+def panel(im, box, rgba):
+    """Alpha-blended rectangle on an RGBA image."""
+    layer = Image.new("RGBA", im.size, (0, 0, 0, 0))
+    ImageDraw.Draw(layer).rectangle(box, fill=rgba)
+    im.alpha_composite(layer)
 
 
-def end_card(repo: str, paper: str, contact: str) -> Image.Image:
-    img = bg(); d = ImageDraw.Draw(img)
-    f1 = font(36, 600); f2 = font(26, 400)
-    y = 380
-    d.text(((W - text_width(d, "Code and data", f1)) / 2, y), "Code and data", font=f1, fill=TEXT); y += 56
-    d.text(((W - text_width(d, repo, f2)) / 2, y), repo, font=f2, fill=NAVY); y += 70
-    for line in paper.split("\n"):
-        d.text(((W - text_width(d, line, f2)) / 2, y), line, font=f2, fill=TEXT); y += 38
-    y += 20
-    d.text(((W - text_width(d, contact, f2)) / 2, y), contact, font=f2, fill=TEXT2)
-    logo_placeholder(d, MARGIN_X, H - MARGIN_Y - 72, "RAPTOR Lab")
-    logo_placeholder(d, W - MARGIN_X - 220, H - MARGIN_Y - 72, "TAMIU")
-    return img
+def name_tag(im, name, rgb, x, y, size=32, h=56):
+    """Name of a controller on a dark panel, a ringed dot of its colour before it."""
+    r = size * 0.28
+    w = ImageDraw.Draw(im).textlength(name, font=font("sans", size)) + 2 * r + 62
+    panel(im, (x, y, x + w, y + h), (*DARK, 215))
+    d = ImageDraw.Draw(im)
+    cy = y + h / 2
+    d.ellipse((x + 22, cy - r, x + 22 + 2 * r, cy + r), fill=rgb, outline=LIGHT, width=2)
+    d.text((x + 22 + 2 * r + 14, cy), name, font=font("sans", size), fill=LIGHT, anchor="lm")
+    return w
 
 
-PLATE = (255, 255, 255, 232)
+def readout(im, parts, x, y, size=28, right=None):
+    """Values in a dark bar; at x, or right-aligned at `right`."""
+    w = rich_width(ImageDraw.Draw(im), parts, size) + 44
+    if right is not None:
+        x = right - w
+    panel(im, (x, y, x + w, y + size + 30), (*DARK, 200))
+    rich(ImageDraw.Draw(im), (x + 22, y + 12), parts, size)
+    return w
 
 
-def plate(d, box, radius=8):
-    """Label plate shared by every on-scene label (same look as the PiP plot card):
-    white, 1 px rule border, 8 px radius; dark text goes on top, no outline or shadow."""
-    d.rounded_rectangle(box, radius=radius, fill=PLATE, outline=RULE, width=1)
+def lower_third(im, kicker, title, left=40, bottom=H - 150, alpha=1.0, accent=ACCENT):
+    """Dark caption band: a short label in the accent colour over a title."""
+    if alpha <= 0:
+        return
+    layer = Image.new("RGBA", im.size, (0, 0, 0, 0))
+    d = ImageDraw.Draw(layer)
+    w = max(d.textlength(title, font=font("sans", 40)), 300) + 76
+    y = bottom - 128
+    d.rectangle((left, y, left + w, bottom), fill=(*DARK, 215))
+    d.text((left + 34, y + 18), kicker, font=font("sans", 27), fill=accent)
+    d.text((left + 34, y + 56), title, font=font("sans", 40), fill=LIGHT)
+    if alpha < 1:
+        a = np.asarray(layer).copy()
+        a[..., 3] = (a[..., 3] * alpha).astype(np.uint8)
+        layer = Image.fromarray(a)
+    im.alpha_composite(layer)
 
 
-def lower_third(name: str, desc: str, progress: float) -> Image.Image:
-    """Transparent layer; progress in [0,1] slides it in from the left (eased)."""
-    img = Image.new("RGBA", (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(img)
-    f1 = font(30, 600); f2 = font(24, 400)
-    w = max(text_width(d, name, f1), text_width(d, desc, f2)) + 60
-    x = -w + (MARGIN_X + w) * ease(progress)
-    y = H - MARGIN_Y - 230
-    plate(d, [x, y, x + w, y + 96])
-    d.rounded_rectangle([x + 12, y + 16, x + 16, y + 80], radius=2, fill=NAVY)
-    d.text((x + 32, y + 14), name, font=f1, fill=TEXT)
-    d.text((x + 32, y + 54), desc, font=f2, fill=TEXT2)
-    return img
+def plot_panel(im, plots, x, y, cursor_frac=None):
+    """Light panel with the plot images stacked; a time cursor at cursor_frac of each axes.
+    plots: [(RGBA image, (x0, x1, y0, y1) axes box in image fractions, origin top-left)]."""
+    if not plots:
+        return y
+    w = max(p[0].width for p in plots) + 20
+    h = sum(p[0].height for p in plots) + 10 * (len(plots) + 1)
+    panel(im, (x, y, x + w, y + h), (*PANEL, 255))
+    d = ImageDraw.Draw(im)
+    yy = y + 10
+    for img, (ax0, ax1, ay0, ay1) in plots:
+        im.alpha_composite(img, (x + 10, yy))
+        if cursor_frac is not None:
+            cx = x + 10 + img.width * (ax0 + (ax1 - ax0) * min(1.0, max(0.0, cursor_frac)))
+            d.line([cx, yy + img.height * ay0, cx, yy + img.height * ay1], fill=(110, 110, 110), width=2)
+        yy += img.height + 10
+    return y + h
 
 
-def hud(t_sim: float, speed: str, controller: str, disturbance: bool, altitude: float | None = None) -> Image.Image:
-    """Top-right plate: controller, sim clock (fixed-width digits), playback speed, altitude, disturbance flag."""
-    img = Image.new("RGBA", (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(img)
-    f = font(22, 400); fb = font(22, 600)
-    rows = [(controller, fb, TEXT), (f"t = {t_sim:.2f} s", f, TEXT), (f"playback {speed}", f, NAVY)]
-    if altitude is not None:
-        rows.append((f"h = {altitude:.1f} m", f, TEXT))
-    rows.append(("disturbance on" if disturbance else "", f, RED))
-    w = 236; pad = 16; lh = 31
-    n = len(rows) if rows[-1][0] or _hud_reserve(controller) else len(rows) - 1
-    x1 = W - MARGIN_X; x0 = x1 - w; y0 = MARGIN_Y
-    plate(d, [x0, y0, x1, y0 + 2 * pad + n * lh - 6])
-    y = y0 + pad - 2
-    for s, fnt, col in rows[:n]:
-        if s:
-            d.text((x0 + pad, y), s, font=fnt, fill=col)
-        y += lh
-    return img
+def logo_row(im, x, y, height, gap=70):
+    """Logos side by side at a common height, top-left corner at (x, y); missing files are skipped."""
+    for path in LOGOS:
+        if not path.exists():
+            continue
+        logo = Image.open(path)
+        if logo.mode == "RGB":  # opaque white background: make the white connected to the border transparent
+            from scipy import ndimage
+            a = np.asarray(logo)
+            labels, _ = ndimage.label((a > 235).all(axis=2))
+            border = np.unique(np.r_[labels[0], labels[-1], labels[:, 0], labels[:, -1]])
+            alpha = np.where(np.isin(labels, border[border > 0]), 0, 255).astype(np.uint8)
+            logo = Image.fromarray(np.dstack([a, alpha]))
+        logo = logo.convert("RGBA")
+        logo = logo.crop(logo.getbbox())
+        logo = logo.resize((round(logo.width * height / logo.height), height), Image.LANCZOS)
+        im.alpha_composite(logo, (int(x), int(y)))
+        x += logo.width + gap
 
 
-_HUD_KEEP_ROW: set = set()
+# ───────────────────────────── cards ─────────────────────────────
+def cover(meta: dict, background: Path | None) -> Image.Image:
+    """Cover: a frame of the vehicle under a white gradient, title, authors, institutions, logos."""
+    im = Image.new("RGBA", (W, H), (*WHITE, 255))
+    if background is not None and Path(background).exists():
+        k = float(meta.get("cover_scale", 1.0)); dx, dy = meta.get("cover_shift", [0, 0])   # vehicle to the right half
+        bg = Image.open(background).convert("RGBA").resize((int(W * k), int(H * k)), Image.LANCZOS)
+        im.paste(bg, (int(dx), int(dy)))
+    grad = np.zeros((H, W, 4), np.uint8)
+    grad[..., :3] = WHITE
+    grad[..., 3] = (np.clip(1.25 - np.linspace(0, 1.6, W), 0, 1) ** 1.2 * 255).astype(np.uint8)[None, :]
+    im.alpha_composite(Image.fromarray(grad))
+    d = ImageDraw.Draw(im)
+    x, y = 120, 170
+    d.text((x, y), meta.get("kicker", "Supplementary video"), font=font("sans", 30), fill=PAPER_BLUE); y += 50
+    title = "\n".join(meta["title_lines"])
+    d.multiline_text((x, y), title, font=font("sans", 58), fill=INK, spacing=14); y += 72 * len(meta["title_lines"]) + 44
+    if meta.get("authors"):
+        d.text((x, y), meta["authors"], font=font("bold", 38), fill=INK); y += 58
+    d.multiline_text((x, y), "\n".join(meta["affiliation_lines"]), font=font("sans", 30), fill=INK_GREY, spacing=10)
+    logo_row(im, x, 740, 150)
+    return im
 
 
-def _hud_reserve(controller: str) -> bool:
-    """Keep the (empty) disturbance row so the plate does not change height during a shot."""
-    return controller in _HUD_KEEP_ROW
+def card(kicker, title, body="", extra=None, light=False, logos=False) -> Image.Image:
+    """Section card: kicker, title, body; `extra` in the accent colour. Dark, or white with `light`."""
+    bg, fg, sub, acc = (WHITE, INK, INK_GREY, PAPER_BLUE) if light else (DARK, LIGHT, GREY, ACCENT)
+    im = Image.new("RGBA", (W, H), (*bg, 255))
+    d = ImageDraw.Draw(im)
+    x, y = 260, 240 if logos else 330
+    d.text((x, y + 30), kicker, font=font("sans", 30), fill=acc)
+    d.multiline_text((x, y + 80), title, font=font("sans", 64), fill=fg, spacing=16)
+    y += 80 + 90 * (title.count("\n") + 1) + 20
+    if extra:
+        d.text((x, y), extra, font=font("sans", 40), fill=acc)
+        y += 80
+    if body:
+        d.multiline_text((x, y), body, font=font("sans", 32), fill=sub, spacing=14)
+    if logos:
+        logo_row(im, x, H - 310, 150)
+    return im
 
 
-def hud_reserve_disturbance_row(controller: str, on: bool = True):
-    (_HUD_KEEP_ROW.add if on else _HUD_KEEP_ROW.discard)(controller)
-
-
-def tile_label(text: str) -> Image.Image:
-    img = Image.new("RGBA", (940, 520), (0, 0, 0, 0)); d = ImageDraw.Draw(img)
-    f = font(24, 600)
-    plate(d, [14, 14, 14 + text_width(d, text, f) + 28, 14 + 44])
-    d.text((28, 21), text, font=f, fill=TEXT)
-    return img
-
-
-def pip_card(plot_png: Path) -> Image.Image:
-    """560x300 white card, 1 px #d0d4da border, 8 px radius, 90 % opacity, with the plot inside."""
-    card = Image.new("RGBA", (560, 300), (0, 0, 0, 0)); d = ImageDraw.Draw(card)
-    d.rounded_rectangle([0, 0, 559, 299], radius=8, fill=(255, 255, 255, 230), outline=RULE)
-    plot = Image.open(plot_png).convert("RGBA")
-    plot.thumbnail((540, 280))
-    card.alpha_composite(plot, (10 + (540 - plot.width) // 2, 10 + (280 - plot.height) // 2))
-    return card
+def header(im, kicker, headline, x=104):
+    """Kicker and headline of a comparison segment (top-left, on the dark background)."""
+    d = ImageDraw.Draw(im)
+    d.text((x, 28), kicker, font=font("sans", 27), fill=ACCENT)
+    d.text((x, 58), headline, font=font("sans", 38), fill=LIGHT)
 
 
 def wrap_caption(text: str, width: int = 42) -> list[str]:
