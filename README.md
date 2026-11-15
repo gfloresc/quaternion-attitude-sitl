@@ -50,7 +50,7 @@ Individual steps:
 ```bash
 make test-law     # gtest: law_check.csv reproduced in float/double (SPEC Sec. 3)
 make px4          # PX4 SITL binary with the four controllers and the Gazebo plugin
-make matrix       # scenarios/run_all.py: S1, S2 (90/120/150), S3 (T = 6, 4 s), S4, S5 (analytic reference)
+make matrix       # scenarios/run_all.py: S1, S2 (90/120/150), S3 (T = 6, 4 s), S4, S5 (analytic reference), S6 (slung load)
 make analysis     # metrics JSON + LaTeX tables + PDF figures in analysis/out, analysis/figures
 make video        # video/ pipeline (see video/README.md)
 ```

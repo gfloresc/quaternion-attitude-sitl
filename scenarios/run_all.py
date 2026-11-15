@@ -29,7 +29,7 @@ def run(cmd, log_name):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--scenarios", nargs="+", default=["s1", "s2", "s3", "s4", "s5", "wind"])
+    ap.add_argument("--scenarios", nargs="+", default=["s1", "s2", "s3", "s4", "s5", "s6", "wind"])
     ap.add_argument("--controllers", nargs="+", default=CTRLS)
     ap.add_argument("--angles", nargs="+", type=int, default=[90, 120, 150])
     ap.add_argument("--periods", nargs="+", type=int, default=[6, 4])
@@ -61,6 +61,11 @@ def main():
     if "s5" in a.scenarios:   # analytic tracking reference (exact feedforward), plus the feedforward variants
         for c in list(a.controllers) + ["lipschitz_ff1", "lipschitz_ff0"]:
             jobs.append((py + [str(ROOT / "scenarios/run_s5.py"), "--controller", c] + rec, ROOT / f"logs/s5/{c}.ulg"))
+    if "s6" in a.scenarios:   # slung load; plus the fixed-camera S3 run used by the video
+        for c in list(a.controllers) + ["lipschitz_ff1"]:
+            jobs.append((py + [str(ROOT / "scenarios/run_s6.py"), "--controller", c, "--alt", "2.0"] + rec, ROOT / f"logs/s6/{c}.ulg"))
+        jobs.append((py + [str(ROOT / "scenarios/run_s3.py"), "--controller", "lipschitz_ff1", "--period", "6", "--yaw-mode", "hold", "--camera", "top",
+                           "--outdir", "s3_top"] + rec, ROOT / "logs/s3_top/lipschitz_ff1_T6_yawhold.ulg"))
     if "s4" in a.scenarios and (ROOT / "scenarios/run_s4.py").exists():
         for c in a.controllers:
             jobs.append((py + [str(ROOT / "scenarios/run_s4.py"), "--controller", c] + rec, ROOT / f"logs/s4/{c}.ulg"))

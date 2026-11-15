@@ -1,0 +1,22 @@
+\begin{table}[t]
+\centering
+\caption{S6: slung load (0.2\,kg, 0.6\,m cable) during a 2\,m out-and-back motion, x500 SITL.}
+\label{tab:s6}
+\begin{tabular}{lrrrrr}
+\toprule
+Metric & Proposed & Proposed ($\dot\Omega_d=0$) & PX4 native & PD & QFTSMC \\
+\midrule
+$\|q_e\|$ RMS & 0.0068 & 0.0057 & 0.0154 & 0.0055 & \textbf{0.0037} \\
+$\|q_v\|_{\max}$ & 0.0227 & 0.0195 & 0.0371 & 0.0210 & \textbf{0.0124} \\
+$\|q_v\|_{L_1}$ & 0.0718 & 0.0604 & 0.1773 & 0.0597 & \textbf{0.0552} \\
+$\|\Omega\|_{\max}$ [rad/s] & 0.584 & 0.397 & \textbf{0.306} & 0.371 & 0.698 \\
+$\|\tau\|_{\max}$ [N\,m] & 1.241 & 0.315 & \textbf{0.044} & 0.143 & 1.300 \\
+$\|\tau\|_{L_1}$ [N\,m\,s] & 1.655 & 0.349 & \textbf{0.134} & 0.244 & 5.944 \\
+$\|\tau\|_{L_2}^2$ [N$^2$m$^2$s] & 0.8352 & 0.0316 & \textbf{0.0023} & 0.0120 & 2.3151 \\
+TV($\tau$) [N\,m] & 272.89 & 51.26 & \textbf{7.69} & 30.20 & 448.02 \\
+$\|\dot\tau\|_{\max}$ [N\,m/s] & 404.1 & 82.2 & \textbf{6.4} & 46.8 & 253.0 \\
+saturation [\%] & \textbf{0.0} & \textbf{0.0} & \textbf{0.0} & \textbf{0.0} & 0.1 \\
+\bottomrule
+\end{tabular}
+\\[2pt]\footnotesize Attitude error against the attitude setpoint of the (identical) PX4 position loop.
+\end{table}

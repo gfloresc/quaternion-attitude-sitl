@@ -1,0 +1,22 @@
+{
+  "scenario": "s6",
+  "controller": "native",
+  "alt": 2.0,
+  "dist": 2.0,
+  "payload_kg": 0.2,
+  "cable_m": 0.6,
+  "move_s": 2.5,
+  "hold_s": 4.5,
+  "t_sim_start": 32.384,
+  "duration": 16.0,
+  "ulog": "/home/gera/Projects/quaternion-attitude-sitl/logs/s6/native.ulg",
+  "recordings": [
+    {
+      "camera": "tripod",
+      "file": "/home/gera/Projects/quaternion-attitude-sitl/logs/s6/native_tripod.mp4",
+      "t_sim_start": 30.788,
+      "t_wall_start": 1794703565.4253275,
+      "t_sim_stop": 54.904
+    }
+  ]
+}

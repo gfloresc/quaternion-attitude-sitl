@@ -61,8 +61,9 @@ async def fly(a, info, gz=None, out_dir=None, name=None):
     t_total = 2 * t_ramp + t_rec
     rows = []
     if a.record and gz is not None:
-        gz.follow_config(offset=(-4.5, -3.0, 1.8), tau=0.7)
-        gz.start_recording(out_dir, name, cameras=("follow",))
+        if a.camera == "follow":
+            gz.follow_config(offset=(-4.5, -3.0, 1.8), tau=0.7)
+        gz.start_recording(out_dir, name, cameras=(a.cam_name,))
         await sim_sleep(state, 1.0)
     t_start = state.t_sim                      # trajectory time base = simulation time
     info["t_wall_start"] = time.time()
@@ -98,7 +99,7 @@ async def fly(a, info, gz=None, out_dir=None, name=None):
     await drone.offboard.set_position_ned(PositionNedYaw(cx, cy, cz, yaw0))
     await sim_sleep(state, 3.0)
     if a.record and gz is not None:
-        gz.stop_recording(cameras=("follow",))
+        gz.stop_recording(cameras=(a.cam_name,))
     log(f"figure-eight done ({a.laps} laps, T={T}s)")
     await land_and_disarm(drone, state)
     task.cancel()
@@ -118,13 +119,18 @@ def main():
     ap.add_argument("--tag", default="")
     ap.add_argument("--gui", action="store_true")
     ap.add_argument("--record", action="store_true", help="record the tripod/follow cameras (uses the <world>_cam world)")
+    ap.add_argument("--camera", default="follow", choices=["follow", "top"], help="recording camera: eased follow rig, or the fixed high view (whole figure in frame)")
+    ap.add_argument("--outdir", default="s3", help="logs/<outdir>")
     a = ap.parse_args()
-    if a.record and not a.world.endswith("_follow"):
-        a.world += "_follow"
+    a.cam_name = "follow" if a.camera == "follow" else "tripod"
+    if a.record and not a.world.endswith(("_follow", "_top")):
+        a.world += "_follow" if a.camera == "follow" else "_top"
     name = f"{a.controller}_T{int(round(a.period))}" + ("_yawhold" if a.yaw_mode == "hold" else "") + (f"_{a.tag}" if a.tag else "")
-    out = ROOT / "logs" / "s3"; out.mkdir(parents=True, exist_ok=True)
+    out = ROOT / "logs" / a.outdir; out.mkdir(parents=True, exist_ok=True)
     sim = SimSession(world=a.world, headless=not a.gui, boot_params=controller_params(a.controller, OUTER_GAINS if a.outer_gains else None))
     info = {"scenario": "s3", "controller": a.controller, "period": a.period, "laps": a.laps, "alt": a.alt, "size_m": [4.0, 2.0], "yaw_rate_limit_deg_s": a.yaw_rate, "yaw_mode": a.yaw_mode, "outer_gains": OUTER_GAINS if a.outer_gains else {}}
+    if a.camera == "top":   # pose (x y z roll pitch yaw, gz ENU) and horizontal FOV of the fixed camera of quat_att_top.sdf
+        info["camera"] = {"pose": [-5.0, 0.0, 11.0, 0.0, 0.876, 0.0], "hfov": 1.0}
     sim.start(out / f"{name}_sim")
     gz = None
     if a.record:

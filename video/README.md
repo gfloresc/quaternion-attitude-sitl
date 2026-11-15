@@ -10,13 +10,13 @@ meta.yaml         cover and end card text
 make_narration.py narration.yaml templated from analysis/out/*_metrics.json (numbers = tables)
 make_video.py     compositor: cover, cards, flight shots (name tag, plot panel with time cursor,
                   readout bar, caption band), comparison shots, LaTeX formula overlay, ffmpeg mux,
-                  loudnorm -16 LUFS, SRT sidecar (no burned-in subtitles), contact sheet, chapters.txt
+                  loudnorm -16 LUFS, contact sheet, chapters.txt (no subtitles of any kind)
 overlays.py       drawing primitives
 pip_plots.py      plots of the panels (matplotlib, paper style)
 tts_kokoro.py     narration (kokoro-onnx); run by make_video.py with $KOKORO_PYTHON
 fonts/            Carlito (OFL)
 assets/logos/     TAMIU, RAPTOR Lab, Cinvestav (institutional marks, not covered by the MIT license)
-out/              paper_video.mp4, paper_video.srt, contact_sheet.png
+out/              paper_video.mp4, contact_sheet.png, chapters.txt
 ```
 
 Voice: Kokoro v1.0 (`af_heart`), offline. `make_video.py` calls `tts_kokoro.py` with the

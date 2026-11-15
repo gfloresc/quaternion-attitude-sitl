@@ -1,0 +1,22 @@
+{
+  "scenario": "s6",
+  "controller": "lipschitz_ff1",
+  "alt": 2.0,
+  "dist": 2.0,
+  "payload_kg": 0.2,
+  "cable_m": 0.6,
+  "move_s": 2.5,
+  "hold_s": 4.5,
+  "t_sim_start": 29.584,
+  "duration": 16.0,
+  "ulog": "/home/gera/Projects/quaternion-attitude-sitl/logs/s6/lipschitz_ff1.ulg",
+  "recordings": [
+    {
+      "camera": "tripod",
+      "file": "/home/gera/Projects/quaternion-attitude-sitl/logs/s6/lipschitz_ff1_tripod.mp4",
+      "t_sim_start": 28.096,
+      "t_wall_start": 1794703355.4531443,
+      "t_sim_stop": 47.132
+    }
+  ]
+}

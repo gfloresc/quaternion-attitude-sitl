@@ -19,27 +19,27 @@ shots:
     kind: card
     kicker: "Setup"
     title: "PX4 software in the loop"
-    body: "x500 quadrotor in Gazebo. One module replaces the attitude and rate loops of PX4;\nthe position loop is the standard one."
-    duration: 4.0
+    body: "x500 quadrotor in Gazebo. The proposed attitude controller replaces the attitude and\nrate loops of PX4. The position controller is the default one of PX4, unchanged."
+    duration: 0
     chapter: "Setup"
   - id: setup
     kind: clip
     source: logs/setup/setup_orbit_follow.mp4
     start: 1.0
-    duration: 12.0
-    caption: ["Simulation", "PX4 v1.17, Gazebo Harmonic, x500"]
+    duration: 0
+    caption: ["Position control", "Default PX4 position controller in every run"]
   - id: card_s1
     kind: card
     kicker: "Disturbance rejection"
     title: "Hover under torque pulses"
     body: "Physical torques applied to the vehicle in Gazebo, up to 0.6 N m,\nhalf of the roll authority."
-    duration: 4.0
+    duration: 0
     chapter: "Hover under torque pulses"
   - id: s1_proposed
     kind: flight
     scenario: s1
     controller: lipschitz
-    window: [1.5, 13.5]
+    window: [0.0, 10.5]
     plots: ["qe", "tau"]
     caption: ["Proposed controller", "Lipschitz quaternion feedback"]
     disturbance_label: "Torque pulse"
@@ -58,26 +58,28 @@ shots:
     kind: card
     kicker: "Regulation"
     title: "Large-angle recovery"
-    body: "The vehicle is released at 90°, 120° and 150° of roll."
-    duration: 3.5
+    body: "The vehicle is tilted to 90°, 120° and 150° of roll, and the proposed\ncontroller must bring it back to level."
+    duration: 0
     chapter: "Large-angle recovery"
   - id: s2
     kind: flight
     scenario: s2
     controller: lipschitz
     angles: [90, 120, 150]
-    window: [-0.5, 2.0]
+    window: [-0.4, 1.5]           # the plots and the clock start at the release (t = 0)
+    plot_window: [0.0, 1.5]
     speed: 0.5
     plots: ["qe", "tau"]
     hud_altitude: true
-    caption: ["Proposed controller", "Released at {angle}° of roll"]
-    caption_seconds: 4.5
+    caption_pre: ["Initial condition", "Tilted to {angle}° of roll"]
+    caption: ["Proposed controller", "Recovery from {angle}° of roll"]
+    caption_seconds: 60
   - id: card_s5
     kind: card
     kicker: "Tracking"
     title: "The tracking reference of the paper"
-    body: "Yaw ±90° and pitch ±45°, with the exact feedforward of Theorem 2."
-    duration: 3.5
+    body: "Yaw ±90° and pitch ±45°, with the exact feedforward of Theorem 2.\nFour attitude controllers follow the same reference."
+    duration: 0
     chapter: "Attitude tracking"
   - id: s5_compare
     kind: compare
@@ -85,29 +87,45 @@ shots:
     controllers: [lipschitz, ftsmc, pd, native]
     kicker: "Comparison"
     headline: "Same reference, same torque limit"
-    window: [-1.0, 11.5]
+    window: [0.0, 11.5]
     speed: 0.7
     plots: ["qe", "tau"]
     readout: "Error {qv_rms_ss:.3f}    Torque var. {TV_tau:.0f} N m"
+  - id: card_s3
+    kind: card
+    kicker: "Trajectory tracking"
+    title: "Figure-eight"
+    body: "The default PX4 position controller generates the attitude reference,\nand the proposed controller tracks it."
+    duration: 0
+    chapter: "Figure-eight"
   - id: s3
     kind: flight
-    scenario: s3
+    scenario: s3_top              # fixed high camera: the reference and the flown path are drawn in space
     controller: lipschitz_ff1     # the recommended setting on a position-loop reference (report.md dev. 15)
     period: 6
     yawhold: true
-    window: [0.0, 14.0]
+    window: [0.0, 10.5]
     plots: ["qe"]
-    caption: ["Proposed controller", "Figure-eight with the PX4 position loop"]
-    chapter: "Figure-eight"
-  - id: s4
+    plot_pos: [1300, 716]         # bottom-right: the figure-eight fills the upper half of this view
+    plot_size: [560, 250]
+    trail: true
+    caption: ["Proposed controller", "Figure-eight, 4 m by 2 m"]
+    caption_seconds: 60
+  - id: card_s6
+    kind: card
+    kicker: "Payload"
+    title: "Suspended load"
+    body: "A 200 g load hangs from a 0.6 m cable. The vehicle moves two metres\nand back, which makes the load swing."
+    duration: 0
+    chapter: "Suspended load"
+  - id: s6
     kind: flight
-    scenario: s4
-    controller: lipschitz
-    window: [1.0, 14.5]
-    plots: ["qe", "tau"]
-    caption: ["Proposed controller", "100 g payload, 10 cm off-centre"]
-    disturbance_label: "Payload attached"
-    chapter: "Off-centre payload"
+    scenario: s6
+    controller: lipschitz_ff1
+    window: [0.0, 9.5]
+    plots: ["qe"]
+    caption: ["Proposed controller", "200 g load on a 0.6 m cable"]
+    caption_seconds: 60
   - id: end
     kind: end
     duration: 7.0

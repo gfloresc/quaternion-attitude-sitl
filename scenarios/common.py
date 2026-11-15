@@ -46,7 +46,8 @@ def log(*a):
 # ─────────────────────────────── simulation lifecycle ───────────────────────────────
 class SimSession:
     def __init__(self, world: str = "quat_att", model: str = "x500", headless: bool = True,
-                 gz_extra: list[str] | None = None, speed: float = 1.0, boot_params: dict | None = None):
+                 gz_extra: list[str] | None = None, speed: float = 1.0, boot_params: dict | None = None,
+                 models_dir: Path | None = None):
         self.world = world
         self.boot_params = boot_params or {}
         self.model = model
@@ -64,6 +65,8 @@ class SimSession:
             self.env.get("GZ_SIM_RESOURCE_PATH", "")
         # PX4 spawns file://${PX4_GZ_MODELS}/<model>/model.sdf: point it at the directory holding the model
         self.env["PX4_GZ_MODELS"] = str(MODELS if (MODELS / model).exists() else PX4_DIR / "Tools/simulation/gz/models")
+        if models_dir is not None:   # a variant of a stock model under its stock name (e.g. models_slung/x500): same PX4 airframe
+            self.env["PX4_GZ_MODELS"] = str(models_dir)
         self.env["GZ_SIM_SERVER_CONFIG_PATH"] = str(PX4_DIR / "src/modules/simulation/gz_bridge/server.config")
         self.env["GZ_IP"] = "127.0.0.1"
 

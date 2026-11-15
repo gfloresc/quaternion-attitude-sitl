@@ -1,0 +1,22 @@
+{
+  "scenario": "s6",
+  "controller": "ftsmc",
+  "alt": 2.0,
+  "dist": 2.0,
+  "payload_kg": 0.2,
+  "cable_m": 0.6,
+  "move_s": 2.5,
+  "hold_s": 4.5,
+  "t_sim_start": 32.608,
+  "duration": 16.0,
+  "ulog": "/home/gera/Projects/quaternion-attitude-sitl/logs/s6/ftsmc.ulg",
+  "recordings": [
+    {
+      "camera": "tripod",
+      "file": "/home/gera/Projects/quaternion-attitude-sitl/logs/s6/ftsmc_tripod.mp4",
+      "t_sim_start": 31.016,
+      "t_wall_start": 1794703775.3519938,
+      "t_sim_stop": 50.104
+    }
+  ]
+}

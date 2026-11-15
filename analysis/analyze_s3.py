@@ -18,6 +18,7 @@ from ulog_tools import Log, quat_error, interp_quat, interp_rows, rotmat, ROOT
 from metrics_common import attitude_metrics, torque_metrics, position_metrics, latex_table
 
 OUT = ROOT / "analysis" / "out"
+SC = "s3"
 
 
 def analyze(ulg: Path, info: dict):
@@ -47,15 +48,19 @@ def analyze(ulg: Path, info: dict):
     res["qv_rms"] = float(np.sqrt(np.mean(qv ** 2))); res["qv_peak_deg"] = float(np.degrees(2 * np.arcsin(min(1, qv.max()))))
     res["sat_frac"] = float(sat); res["rate_hz"] = float((len(t) - 1) / (t[-1] - t[0])); res["window"] = [float(t_a), float(t_b)]
     res["speed_max"] = float(np.linalg.norm(np.gradient(Pref, t, axis=0), axis=1).max())
-    np.savez(OUT / f"s3_{ulg.stem}.npz", t=t - t_a, qv=qv, wn=wn, t_tau=tt - t_a, tau=tau, pos_err=np.linalg.norm(P - Pref, axis=1),
+    np.savez(OUT / f"{SC}_{ulg.stem}.npz", t=t - t_a, qv=qv, wn=wn, t_tau=tt - t_a, tau=tau, pos_err=np.linalg.norm(P - Pref, axis=1),
              P=P, Pref=Pref, Qe=Qe)
     return res
 
 
 def main():
+    import argparse
+    ap = argparse.ArgumentParser(); ap.add_argument("--scenario", default="s3", help="logs/<scenario> (s3, or s3_top: the fixed-camera re-run for the video)")
+    global SC
+    SC = ap.parse_args().scenario
     OUT.mkdir(parents=True, exist_ok=True)
     runs = {}
-    for f in sorted(glob.glob(str(ROOT / "logs/s3/*.ulg"))):
+    for f in sorted(glob.glob(str(ROOT / f"logs/{SC}/*.ulg"))):
         mm = re.match(r"(.+?)_T(\d+)(_yawhold)?$", Path(f).stem)
         if not mm:
             continue
@@ -71,7 +76,9 @@ def main():
         runs.setdefault(key, {})[ctrl] = r
         print(f"{ctrl:10s} T={key}: |qe| rms {r['qv_rms']:.4f} peak {r['qv_peak']:.4f} ({r['qv_peak_deg']:.1f} deg)  L1 {r['qv_L1']:.3f}  "
               f"pos rmse/max {r['pos_rmse']:.3f}/{r['pos_max']:.3f} m  tau_max {r['tau_max']:.3f} TV {r['TV_tau']:.1f} taudot {r['taudot_max']:.0f}  sat {r['sat_frac']:.1f}%  vmax {r['speed_max']:.2f} m/s")
-    json.dump(runs, open(OUT / "s3_metrics.json", "w"), indent=2)
+    json.dump(runs, open(OUT / f"{SC}_metrics.json", "w"), indent=2)
+    if SC != "s3":
+        return
     from metrics_common import METRIC_LABELS
     METRIC_LABELS["qv_rms"] = (r"$\|q_e\|$ RMS", "{:.4f}", "min")
     metrics = ["qv_rms", "qv_peak", "qv_L1", "qv_L2sq", "w_max", "tau_max", "tau_L1", "tau_L2sq", "TV_tau", "taudot_max", "pos_rmse", "pos_max", "sat_frac"]

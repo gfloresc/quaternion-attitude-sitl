@@ -554,6 +554,35 @@ Reading:
   70°): without rate feedforward and with its low yaw priority it lags the ±90° yaw motion; this
   row is "stock PX4 fed with an attitude stream", not a tuned tracking comparison.
 
+### 6.7 S6: slung load (added for the video)
+
+A 0.2 kg ball hangs from a 0.6 m rigid cable hinged with a ball joint under the centre of mass
+(`scenarios/models_slung/x500`, the stock x500 plus one link and one joint, same PX4 airframe).
+After take-off at 2 m the vehicle moves 2 m north and back along a cosine profile (2.5 s per
+move), which makes the load swing; the attitude controller under test tracks the attitude
+setpoint of the identical PX4 position loop (stock gains). Window 16 s. Runner
+`scenarios/run_s6.py`, analysis `analysis/analyze_s6.py`, logs `logs/s6/`.
+
+| Metric | Proposed (dΩ_d = 0) | Proposed (full feedforward) | PX4 native | PD | QFTSMC |
+|---|---|---|---|---|---|
+| |q_e| RMS | 0.0057 | 0.0068 | 0.0154 | 0.0055 | 0.0037 |
+| |q_e| max | 0.0195 | 0.0227 | 0.0371 | 0.0210 | 0.0124 |
+| max error [deg] | 2.2 | 2.6 | 4.3 | 2.4 | 1.4 |
+| |Ω| max [rad/s] | 0.40 | 0.58 | 0.31 | 0.37 | 0.70 |
+| |τ| max [N m] | 0.315 | 1.241 | 0.044 | 0.143 | 1.300 |
+| TV(τ) [N m] | 51.3 | 272.9 | 7.7 | 30.2 | 448.0 |
+| |dτ/dt| max [N m/s] | 82 | 404 | 6 | 47 | 253 |
+| saturation [%] | 0.0 | 0.0 | 0.0 | 0.0 | 0.1 |
+
+Reading: with the load swinging the proposed law (recommended `dΩ_d = 0` setting) keeps the
+attitude error below 2.2°, about half of the native cascade (4.3°), at the level of the PD
+(2.4°); the raw QFTSMC is the tightest (1.4°) with nine times the torque variation. With the
+full feedforward the differentiated position-loop setpoint makes the torque noisy again
+(TV 273 N m), as in S3 (Sec. 8, dev. 15). A load hung under the centre of mass produces no
+constant torque, so there is no steady offset here, unlike the off-centre payload of S4
+(Sec. 6.3), which remains the scenario that shows the missing integral action. The native row's
+torque is reconstructed from the normalized setpoint and is not comparable in magnitude.
+
 ## 7. S2 angle limit
 
 Recovery from 150° roll (the largest angle requested) is feasible on the x500 with every
@@ -649,6 +678,12 @@ bound `k3 > 0.02–0.2` depending on ρ, far below k3 = 2.
     and torque variation) and S5 against the three baselines (QFTSMC has the smaller error
     there, at 13 times the torque variation, which the narration says). The S1 four-controller
     grid and the S1 table were removed from the video; all rows remain in Sec. 6.
+
+20. **Video, second revision.** White panels and cards, no subtitles (burned-in or sidecar), every
+    section card narrated, plots starting at t = 0. The video shows S6 (slung load) instead of S4
+    (off-centre payload), and S3 is a re-run of the same scenario with a fixed high camera
+    (`logs/s3_top/`, `--camera top`) so that the reference and the flown path can be drawn in
+    space; its metrics (`analysis/out/s3_top_metrics.json`: RMS 0.054) match the S3 table (0.053).
 
 ## 9. Checklist (SPEC Sec. 13)
 

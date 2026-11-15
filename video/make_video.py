@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Composite the paper video from the recordings, ULogs, metrics and narration.
 Deterministic: every frame is drawn with PIL (video/overlays.py) and muxed with ffmpeg;
-narration with a neural voice (Kokoro, offline; video/tts_kokoro.py); captions as SRT.
+narration with a neural voice (Kokoro, offline; video/tts_kokoro.py).
 
 Shot kinds (video/shots.yaml):
   cover    title card: vehicle frame under a white gradient, title, authors, institutions, logos
@@ -16,7 +16,7 @@ Shot kinds (video/shots.yaml):
 Audio: one narration wav per shot, loudness-normalised to -16 LUFS; a shot is extended to the
 length of its narration.
 
-Outputs: video/out/paper_video.mp4 (no burned-in subtitles), paper_video.srt (sidecar captions), contact_sheet.png
+Outputs: video/out/paper_video.mp4 (no subtitles, burned-in or sidecar), contact_sheet.png, chapters.txt
 
 Usage: python3 video/make_video.py [--shots title s1_proposed ...] [--draft]   (draft: 960x540, crf 28)
 """
@@ -80,9 +80,11 @@ def ref_time(scenario, name):
     if scenario == "s2":
         ctrl, ang = name.rsplit("_", 1)
         return float(metrics("s2")[ang][ctrl]["t_step"])
-    if scenario == "s3":
+    if scenario in ("s3", "s3_top"):
         ctrl, per = name.rsplit("_T", 1)
-        return float(metrics("s3")[per][ctrl]["window"][0])
+        return float(metrics(scenario)[per][ctrl]["window"][0])
+    if scenario == "s6":
+        return float(run_json(scenario, name)["t_sim_start"])
     if scenario == "s5":
         return float(metrics("s5")[name]["t0"])
     raise KeyError(scenario)
@@ -97,6 +99,33 @@ def recording(scenario, name, camera):
 
 def camera_of(scenario):
     return "follow" if scenario in ("s2", "s3", "s5") else "tripod"
+
+
+def plot_range(s):
+    """Time axis of the plots: the shot window without its pre-roll (never a negative time)."""
+    a, b = s.get("plot_window", s["window"])
+    return max(0.0, a), b
+
+
+def project(p_ned, cam, z0=0.25):
+    """Pixel coordinates of local NED points seen by a fixed gz camera (pose x y z roll pitch yaw in
+    the ENU world, horizontal FOV); the camera looks along its +x axis, z up."""
+    x, y, z, roll, pitch, yaw = cam["pose"]
+    cr, sr, cp, sp, cy, sy = np.cos(roll), np.sin(roll), np.cos(pitch), np.sin(pitch), np.cos(yaw), np.sin(yaw)
+    R = np.array([[cy, -sy, 0], [sy, cy, 0], [0, 0, 1]]) @ np.array([[cp, 0, sp], [0, 1, 0], [-sp, 0, cp]]) @ np.array([[1, 0, 0], [0, cr, -sr], [0, sr, cr]])
+    pw = np.column_stack([p_ned[:, 1], p_ned[:, 0], -p_ned[:, 2] + z0]) - np.array([x, y, z])
+    pc = pw @ R                       # world -> camera axes
+    f = (W / 2) / np.tan(cam["hfov"] / 2)
+    return np.column_stack([W / 2 - f * pc[:, 1] / pc[:, 0], H / 2 - f * pc[:, 2] / pc[:, 0]])
+
+
+def draw_trail(img, path_px):
+    """The path flown so far, left in space (black on a white halo)."""
+    d = ImageDraw.Draw(img)
+    if len(path_px) > 1:
+        pts = [tuple(q) for q in path_px]
+        d.line(pts, fill=(255, 255, 255), width=9, joint="curve")
+        d.line(pts, fill=(15, 15, 15), width=4, joint="curve")
 
 
 # ───────────────────────────── narration ─────────────────────────────
@@ -269,15 +298,19 @@ def flight_shot(shot: Shot):
     s = shot.spec; scenario = s["scenario"]; ctrl = s["controller"]
     suffix = (f"_T{s['period']}" if "period" in s else "") + ("_yawhold" if s.get("yawhold") else "")
     names = [f"{ctrl}_{a}" for a in s["angles"]] if "angles" in s else [ctrl + suffix]
-    a, b = s["window"]
-    cap = s.get("caption"); cap_s = float(s.get("caption_seconds", 4.0))
+    a, b = s["window"]; pa, pb = plot_range(s)
+    cap = s.get("caption"); cap_s = float(s.get("caption_seconds", 4.0)); cap_pre = s.get("caption_pre")
     images = []
     for ni, name in enumerate(names):
         rec = recording(scenario, name, camera_of(scenario)); t0 = ref_time(scenario, name); d = npz(scenario, name)
         plots = []
         for kind in s.get("plots", []):
             sig = (d["t"], d["qv"]) if kind == "qe" else (d["t_tau"], np.linalg.norm(d["tau"], axis=1))
-            plots.append(render_plot({ctrl: sig}, kind, a, b, OUT / f"plot_{shot.id}_{name}_{kind}.png", size=(640, 300)))
+            plots.append(render_plot({ctrl: sig}, kind, pa, pb, OUT / f"plot_{shot.id}_{name}_{kind}.png", size=tuple(s.get("plot_size", (640, 300)))))
+        trail = None
+        if s.get("trail"):
+            cam = run_json(scenario, name)["camera"]; step = max(1, len(d["t"]) // 2000)
+            trail = (project(d["P"][::step], cam), d["t"][::step])
         k_shot = 0
         for (ta, tb, sp) in segments(s):
             n = int(round((tb - ta) / sp * FPS))
@@ -285,14 +318,20 @@ def flight_shot(shot: Shot):
             for k in range(n):
                 t_rel = ta + (tb - ta) * k / max(1, n)
                 img = Image.open(src[k]).convert("RGBA").resize((W, H)) if src[k] is not None else Image.new("RGBA", (W, H), (*ov.DARK, 255))
+                if trail is not None:
+                    draw_trail(img, trail[0][:np.searchsorted(trail[1], t_rel)])
                 ov.name_tag(img, CTRL_NAME[ctrl], ov.CTRL_RGB[ctrl], 40, 40)
-                y = ov.plot_panel(img, plots, W - 40 - 660, 40, (t_rel - a) / (b - a))
-                parts = [(f"t = {t_rel:.2f} s      ", "sans")] + ov.QE + [(f" = {interp(d, 't', 'qv', t_rel):.3f}", "sans")]
-                if s.get("hud_altitude") and "alt" in d.files:
-                    parts.append((f"      h = {interp(d, 't', 'alt', t_rel):.1f} m", "sans"))
-                ov.readout(img, parts + speed_parts(sp), 0, y + 12, right=W - 40)
+                px, py = s.get("plot_pos", (W - 40 - 660, 40))     # top-right unless the footage needs that corner
+                y = ov.plot_panel(img, plots, px, py, (t_rel - pa) / (pb - pa) if t_rel >= pa else None)
+                if t_rel >= pa:
+                    parts = [(f"t = {t_rel:.2f} s      ", "sans")] + ov.QE + [(f" = {interp(d, 't', 'qv', t_rel):.3f}", "sans")]
+                    if s.get("hud_altitude") and "alt" in d.files:
+                        parts.append((f"      h = {interp(d, 't', 'alt', t_rel):.1f} m", "sans"))
+                    ov.readout(img, parts + speed_parts(sp), 0, y + 12, right=W - 40)
                 tsec = k_shot / FPS
-                if scenario in ("s1", "s4") and bool(np.abs(d["W"][min(np.searchsorted(d["t_w"], t_rel), len(d["W"]) - 1)]).max() > 0.05):
+                if cap_pre and t_rel < 0:
+                    ov.lower_third(img, cap_pre[0], cap_pre[1].format(angle=s["angles"][ni]) if "angles" in s else cap_pre[1])
+                elif scenario in ("s1", "s4") and bool(np.abs(d["W"][min(np.searchsorted(d["t_w"], t_rel), len(d["W"]) - 1)]).max() > 0.05):
                     ov.lower_third(img, "Disturbance", s.get("disturbance_label", "External torque"), accent=ov.ALERT)
                 elif cap:
                     title = cap[1].format(angle=s["angles"][ni]) if "angles" in s else cap[1]
@@ -307,7 +346,7 @@ def flight_shot(shot: Shot):
 def compare_shot(shot: Shot):
     """2 or 4 synchronised recordings with name tags, readouts from the metrics and comparison plots."""
     s = shot.spec; scenario = s["scenario"]; ctrls = s["controllers"]
-    a, b = s["window"]; m = metrics(scenario)
+    a, b = s["window"]; pa, pb = plot_range(s); m = metrics(scenario)
     data = {c: (recording(scenario, c, camera_of(scenario)), ref_time(scenario, c), npz(scenario, c)) for c in ctrls}
     if len(ctrls) == 2:
         tw, th = 836, 470; pos = [(104, 110), (980, 110)]; px, py, psize = 104, 600, (1692, 330 if len(s["plots"]) == 1 else 160)
@@ -317,7 +356,7 @@ def compare_shot(shot: Shot):
     for kind in s["plots"]:
         sig = {c: ((data[c][2]["t"], data[c][2]["qv"]) if kind == "qe" else (data[c][2]["t_tau"], np.linalg.norm(data[c][2]["tau"], axis=1)))
                for c in reversed(ctrls)}
-        plots.append(render_plot(sig, kind, a, b, OUT / f"plot_{shot.id}_{kind}.png", size=psize, labels=CTRL_NAME, legend=len(ctrls) == 2))
+        plots.append(render_plot(sig, kind, pa, pb, OUT / f"plot_{shot.id}_{kind}.png", size=psize, labels=CTRL_NAME, legend=len(ctrls) == 2))
     fmt = s.get("readout")
     images = []
     for (ta, tb, sp) in segments(s):
@@ -333,7 +372,7 @@ def compare_shot(shot: Shot):
                 ov.name_tag(img, CTRL_NAME[c], ov.CTRL_RGB[c], x, y, size=28 if len(ctrls) == 2 else 24, h=50 if len(ctrls) == 2 else 44)
                 if fmt:
                     ov.readout(img, [(fmt.format(**m[c]), "sans")], x, y + th - (56 if len(ctrls) == 2 else 48), size=26 if len(ctrls) == 2 else 22)
-            yb = ov.plot_panel(img, plots, px, py, (t_rel - a) / (b - a))
+            yb = ov.plot_panel(img, plots, px, py, (t_rel - pa) / (pb - pa) if t_rel >= pa else None)
             ov.readout(img, [(f"t = {t_rel:.2f} s", "sans")] + speed_parts(sp), px, yb + 10, size=24)
             images.append(img)
     need = int(round(shot.duration() * FPS))
@@ -376,23 +415,6 @@ def concat_with_dissolves(clips, durations, out: Path, fade=0.4):
         prev_v, prev_a = vo, ao
     run([ffmpeg(), "-y", "-hide_banner", "-loglevel", "error"] + inputs + ["-filter_complex", ";".join(vf + af), "-map", prev_v, "-map", prev_a,
          "-c:v", "libx264", "-crf", "18", "-preset", "slow", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", str(out)])
-
-
-def srt_time(t):
-    h = int(t // 3600); m = int(t % 3600 // 60); s = t % 60
-    return f"{h:02d}:{m:02d}:{s:06.3f}".replace(".", ",")
-
-
-def write_srt(shots, starts, path: Path):
-    k = 1; lines = []
-    for sh, t0 in zip(shots, starts):
-        if not sh.audio:
-            continue
-        chunks = ov.wrap_caption(sh.narr["text"])
-        t0 += float(sh.spec.get("narration_delay", 0.4)); per = sh.audio_dur / len(chunks)
-        for i, c in enumerate(chunks):
-            lines += [str(k), f"{srt_time(t0 + i * per)} --> {srt_time(t0 + (i + 1) * per)}", c, ""]; k += 1
-    path.write_text("\n".join(lines))
 
 
 def contact_sheet(shots, path: Path):
@@ -455,7 +477,6 @@ def main():
     starts = [0.0]
     for d in durs[:-1]:
         starts.append(starts[-1] + d - 0.4)
-    write_srt(shots, starts, OUT / "paper_video.srt")
     (OUT / "chapters.txt").write_text("\n".join(f"{int(t // 60)}:{int(t % 60):02d} {sh.spec.get('chapter')}"
                                                 for sh, t in zip(shots, starts) if sh.spec.get("chapter")) + "\n")
     total = sum(durs) - 0.4 * (len(durs) - 1)
