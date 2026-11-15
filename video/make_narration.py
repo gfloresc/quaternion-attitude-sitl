@@ -83,7 +83,7 @@ def main():
         txt = f"While the load swings, the attitude error stays below {num(s6['lipschitz_ff1']['qv_peak_deg'], 1)} degrees"
         txt += ", about half that of the native cascade." if "native" in s6 and s6["lipschitz_ff1"]["qv_peak"] < 0.6 * s6["native"]["qv_peak"] else "."
         n.append(dict(id="s6", text=txt))
-    n.append(dict(id="end", text="The code, the flight logs and the PX4 branch are available online."))
+    n.append(dict(id="end", text="The code, the flight logs and the PX4 branch are available online. Thanks for watching."))
     yaml.safe_dump(dict(voice="af_heart", shots=n), open(a.out, "w"), sort_keys=False, allow_unicode=True, width=120)
     print("wrote", a.out, len(n), "entries")
 

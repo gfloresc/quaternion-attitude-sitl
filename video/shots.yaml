@@ -128,5 +128,5 @@ shots:
     caption_seconds: 60
   - id: end
     kind: end
-    duration: 7.0
+    duration: 0
     chapter: "Code"
