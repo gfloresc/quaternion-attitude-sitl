@@ -12,7 +12,7 @@ shots:
     chapter: "Title"
   - id: formula
     kind: formula
-    duration: 21.5
+    duration: 0                   # as long as its narration
     background: shots/static_x500.png
     chapter: "The control law"
   - id: card_setup
