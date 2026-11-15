@@ -66,6 +66,9 @@ def main():
             jobs.append((py + [str(ROOT / "scenarios/run_s6.py"), "--controller", c, "--alt", "2.0"] + rec, ROOT / f"logs/s6/{c}.ulg"))
         jobs.append((py + [str(ROOT / "scenarios/run_s3.py"), "--controller", "lipschitz_ff1", "--period", "6", "--yaw-mode", "hold", "--camera", "top",
                            "--outdir", "s3_top"] + rec, ROOT / "logs/s3_top/lipschitz_ff1_T6_yawhold.ulg"))
+        for ang in (90, 120, 150):   # S2 re-run with the centred follow camera used by the video
+            jobs.append((py + [str(ROOT / "scenarios/run_s2.py"), "--controller", "lipschitz", "--angle", str(ang), "--follow-tau", "0.04",
+                               "--outdir", "s2_cam"] + rec, ROOT / f"logs/s2_cam/lipschitz_{ang}.ulg"))
     if "s4" in a.scenarios and (ROOT / "scenarios/run_s4.py").exists():
         for c in a.controllers:
             jobs.append((py + [str(ROOT / "scenarios/run_s4.py"), "--controller", c] + rec, ROOT / f"logs/s4/{c}.ulg"))

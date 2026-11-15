@@ -20,6 +20,7 @@ from metrics_common import attitude_metrics, torque_metrics, latex_table, METRIC
 from gains import conditions
 
 OUT = ROOT / "analysis" / "out"
+SC = "s2"
 GAINS = yaml.safe_load(open(ROOT / "scenarios" / "gains.yaml"))
 
 
@@ -62,14 +63,18 @@ def analyze(ulg: Path, angle_deg: float, window_max=4.0):
     cond = conditions((c["MC_QA_JXX"], c["MC_QA_JYY"], c["MC_QA_JZZ"]), g["MC_QL_K1"], g["MC_QL_K3"], g["MC_QL_K4"], g["MC_QL_KAPPA"],
                       g["MC_QL_B"], 0.05, 0.05, (1, 1, 1, 1), res["delta_q0e"], res["rho"])
     res["k3_min_59"] = cond["k3_min_59"]; res["barrier_ok"] = bool(g["MC_QL_K3"] > cond["k3_min_59"])
-    np.savez(OUT / f"s2_{ulg.stem}.npz", t=t - t0, qv=qv, wn=wn, t_tau=tt - t0, tau=tau, alt=-P[:, 2], Qe=Qe, W=W)
+    np.savez(OUT / f"{SC}_{ulg.stem}.npz", t=t - t0, qv=qv, wn=wn, t_tau=tt - t0, tau=tau, alt=-P[:, 2], Qe=Qe, W=W)
     return res
 
 
 def main():
+    import argparse
+    ap = argparse.ArgumentParser(); ap.add_argument("--scenario", default="s2", help="logs/<scenario> (s2, or s2_cam: the re-run with the centred camera for the video)")
+    global SC
+    SC = ap.parse_args().scenario
     OUT.mkdir(parents=True, exist_ok=True)
     runs = {}
-    for f in sorted(glob.glob(str(ROOT / "logs/s2/*.ulg"))):
+    for f in sorted(glob.glob(str(ROOT / f"logs/{SC}/*.ulg"))):
         mm = re.match(r"(.+?)_(\d+)(?:_(.+))?$", Path(f).stem)
         if not mm:
             continue
@@ -84,7 +89,9 @@ def main():
         print(f"{ctrl:10s} {ang:4d} deg: delta {r['delta_q0e']:.3f} ({r['angle0_deg']:.1f} deg) rho {r['rho']:.2f}  ts(5%) {r['ts_5pct']:.2f} s  "
               f"ts(|qe|<0.05) {r['ts_abs005']:.2f}  tau_max {r['tau_max']:.3f}  w_max {r['w_max']:.2f}  alt loss {r['alt_loss']:.1f} m  "
               f"sat {r['sat_frac']:.1f}%  (59): k3 > {r['k3_min_59']:.4f} {'OK' if r['barrier_ok'] else 'FAIL'}  window {r['window_s']:.2f} s")
-    json.dump(runs, open(OUT / "s2_metrics.json", "w"), indent=2)
+    json.dump(runs, open(OUT / f"{SC}_metrics.json", "w"), indent=2)
+    if SC != "s2":
+        return
     METRIC_LABELS["ts_abs005"] = (r"$t_s$ ($\|q_e\|<0.05$) [s]", "{:.2f}", "min")
     METRIC_LABELS["rho"] = (r"$\rho=\|\Omega(0)\|$ [rad/s]", "{:.2f}", "none")
     METRIC_LABELS["delta_q0e"] = (r"$\delta=q_{0e}(0)$", "{:.3f}", "none")

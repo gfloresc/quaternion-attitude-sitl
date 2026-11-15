@@ -50,7 +50,7 @@ def main():
                    f"{num(q['recovery_max'])}; their torque variations are {num(p['TV_tau'], 0)} and {num(q['TV_tau'], 0)} newton metres.")
         n.append(dict(id="s1_compare", text=txt))
     if "90" in s2 and "lipschitz" in s2["90"]:
-        r = s2["90"]["lipschitz"]
+        r = load("s2_cam").get("90", {}).get("lipschitz", s2["90"]["lipschitz"])   # the run shown in the video (same scenario)
         n.append(dict(id="card_s2", text="Second experiment: large-angle recovery. The vehicle is tilted to 90, 120 and 150 degrees of roll. "
                       "Then our controller takes over, and must bring it back to level."))
         n.append(dict(id="s2", text=f"Released at 90 degrees of roll, the vehicle is level in {num(r['ts_5pct'])} seconds, losing "

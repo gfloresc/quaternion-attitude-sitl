@@ -24,7 +24,7 @@ shots:
   text: 'Second experiment: large-angle recovery. The vehicle is tilted to 90, 120 and 150 degrees of roll. Then our controller
     takes over, and must bring it back to level.'
 - id: s2
-  text: Released at 90 degrees of roll, the vehicle is level in 0.86 seconds, losing 14.1 metres of altitude. The gain condition
+  text: Released at 90 degrees of roll, the vehicle is level in 0.91 seconds, losing 14.1 metres of altitude. The gain condition
     of Theorem 1 holds for this initial set.
 - id: card_s5
   text: 'Third experiment: attitude tracking. The vehicle follows the tracking reference of the paper, 90 degrees of yaw and

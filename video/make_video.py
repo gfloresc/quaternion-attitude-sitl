@@ -39,6 +39,7 @@ OUT = HERE / "out"
 FRAMES = OUT / "frames"
 FPS = 30
 W, H = ov.W, ov.H
+LEAD, TAIL = 0.8, 1.6     # pause before and after the narration of a shot [s]
 CTRL_NAME = {"lipschitz": "Proposed", "lipschitz_ff1": "Proposed", "lipschitz_ff0": "Proposed, no feedforward",
              "native": "PX4 native cascade", "pd": "Quaternion PD", "ftsmc": "Sliding mode (QFTSMC)"}
 # the narration is written as read; these are only spelled out for the voice
@@ -77,9 +78,9 @@ def ref_time(scenario, name):
     if scenario in ("s1", "s4"):
         w = np.loadtxt(ROOT / "logs" / scenario / f"{name}_wrench.csv", delimiter=",", skiprows=1)
         return float(w[0, 0])
-    if scenario == "s2":
+    if scenario in ("s2", "s2_cam"):
         ctrl, ang = name.rsplit("_", 1)
-        return float(metrics("s2")[ang][ctrl]["t_step"])
+        return float(metrics(scenario)[ang][ctrl]["t_step"])
     if scenario in ("s3", "s3_top"):
         ctrl, per = name.rsplit("_T", 1)
         return float(metrics(scenario)[per][ctrl]["window"][0])
@@ -98,7 +99,7 @@ def recording(scenario, name, camera):
 
 
 def camera_of(scenario):
-    return "follow" if scenario in ("s2", "s3", "s5") else "tripod"
+    return "follow" if scenario in ("s2", "s2_cam", "s3", "s5") else "tripod"
 
 
 def plot_range(s):
@@ -173,7 +174,8 @@ class Shot:
         d = float(self.spec.get("duration", 0.0))
         if self.spec["kind"] in ("flight", "compare") and "window" in self.spec:
             d = sum((tb - ta) / sp for ta, tb, sp in segments(self.spec)) * len(self.spec.get("angles", [0]))
-        return max(d, self.audio_dur + 0.8)
+        # breathing room: the narration starts LEAD s into the shot and the shot holds TAIL s after it
+        return max(d, self.audio_dur + float(self.spec.get("narration_delay", LEAD)) + TAIL)
 
 
 def segments(s):
@@ -388,7 +390,7 @@ def encode_shot(shot: Shot, draft: bool):
     cmd = [ffmpeg(), "-y", "-hide_banner", "-loglevel", "error", "-framerate", str(FPS), "-i", str(shot.dir / "%05d.png")]
     if shot.audio:
         cmd += ["-i", str(shot.audio)]
-        af = f"adelay={int(1000 * float(shot.spec.get('narration_delay', 0.4)))}:all=1,apad,aresample=48000"
+        af = f"adelay={int(1000 * float(shot.spec.get('narration_delay', LEAD)))}:all=1,apad,aresample=48000"
     else:
         cmd += ["-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo"]
         af = "apad,aresample=48000"

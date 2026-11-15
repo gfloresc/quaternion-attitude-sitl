@@ -39,7 +39,7 @@ shots:
     kind: flight
     scenario: s1
     controller: lipschitz
-    window: [0.0, 10.5]
+    window: [0.0, 12.5]
     plots: ["qe", "tau"]
     caption: ["Proposed controller", "Lipschitz quaternion feedback"]
     disturbance_label: "Torque pulse"
@@ -49,7 +49,7 @@ shots:
     controllers: [lipschitz, ftsmc]
     kicker: "Comparison"
     headline: "Same torque pulses, same torque limit"
-    window: [8.5, 17.5]
+    window: [5.0, 17.5]
     slowmo: {window: [14.9, 15.6], speed: 0.25}
     plots: ["tau"]
     readout: "Recovery {recovery_max:.2f} s      Torque variation {TV_tau:.0f} N m"
@@ -63,12 +63,12 @@ shots:
     chapter: "Large-angle recovery"
   - id: s2
     kind: flight
-    scenario: s2
+    scenario: s2_cam              # re-run of S2 with a tighter follow camera (vehicle centred during the fall)
     controller: lipschitz
     angles: [90, 120, 150]
     window: [-0.4, 1.5]           # the plots and the clock start at the release (t = 0)
     plot_window: [0.0, 1.5]
-    speed: 0.5
+    speed: 0.38
     plots: ["qe", "tau"]
     hud_altitude: true
     caption_pre: ["Initial condition", "Tilted to {angle}° of roll"]
@@ -88,7 +88,7 @@ shots:
     kicker: "Comparison"
     headline: "Same reference, same torque limit"
     window: [0.0, 11.5]
-    speed: 0.7
+    speed: 0.6
     plots: ["qe", "tau"]
     readout: "Error {qv_rms_ss:.3f}    Torque var. {TV_tau:.0f} N m"
   - id: card_s3
@@ -104,7 +104,7 @@ shots:
     controller: lipschitz_ff1     # the recommended setting on a position-loop reference (report.md dev. 15)
     period: 6
     yawhold: true
-    window: [0.0, 10.5]
+    window: [0.0, 12.0]
     plots: ["qe"]
     plot_pos: [1300, 716]         # bottom-right: the figure-eight fills the upper half of this view
     plot_size: [560, 250]
