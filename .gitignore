@@ -20,3 +20,7 @@ tools/bin/
 logs/**/*.mp4
 logs/**/*_sim/
 analysis/out/*.npz
+# delivery bundles and the rendered paper figures (rebuilt by analysis/figures_paper.py)
+*.zip
+analysis/figures_paper/*.pdf
+analysis/figures_paper/*.csv
