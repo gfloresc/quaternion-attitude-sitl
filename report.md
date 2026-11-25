@@ -730,3 +730,23 @@ bound `k3 > 0.02–0.2` depending on ρ, far below k3 = 2.
    natural next step, but they change the gain conditions and were not tried.
 7. The wind run used 3 m/s mean wind after 5 m/s blew the x500 (all controllers) out of the
    position-hold envelope; the stock outer loop, not the attitude loop, sets that limit.
+
+## Addendum (2026-11-25): proposed law without its nonlinear terms
+
+Asked by a review of the paper: the same module with `MC_QL_K1=0 MC_QL_KAPPA=0` (a quaternion PD law that keeps
+the feedforward of the proposed law), same k3, k4 and limits. Runs:
+`python3 scenarios/run_s5.py --controller lipschitz --tag lin --override MC_QL_K1=0.0 MC_QL_KAPPA=0.0` and
+`python3 scenarios/run_s2.py --controller lipschitz --angle <90|120|150> --outdir s2_lin --override MC_QL_K1=0.0 MC_QL_KAPPA=0.0`
+(logs `logs/s5/lipschitz_lin.ulg`, `logs/s2_lin/`; `analysis/analyze_s2.py --scenario s2_lin`).
+
+| | Proposed | k1 = kappa = 0 |
+|---|---|---|
+| S5 steady RMS of the error | 0.0275 | 0.0280 |
+| S5 convergence time [s] | 1.56 | 1.93 |
+| S5 TV(tau) [N m] / saturated samples | 10.2 / 15.5 % | 11.6 / 19.1 % |
+| S2 settling time at 90 / 120 / 150 deg [s] | 0.86 / 0.92 / 1.02 | 0.80 / 0.83 / 0.89 |
+| S2 peak rate at 90 / 120 / 150 deg [rad/s] | 3.27 / 3.77 / 3.93 | 4.02 / 5.00 / 5.61 |
+
+The steady tracking error is the same: it is set by the feedforward terms, not by the nonlinear ones. In the
+recoveries the nonlinear terms lower the peak rate by 19 to 30 % and lengthen the settling by 0.06 to 0.13 s.
+

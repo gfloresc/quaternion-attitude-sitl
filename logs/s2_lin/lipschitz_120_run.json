@@ -1,0 +1,43 @@
+{
+  "scenario": "s2",
+  "controller": "lipschitz",
+  "angle_deg": 120.0,
+  "alt": 50.0,
+  "thrust": 0.728,
+  "overrides": {
+    "MC_QL_K1": 0.0,
+    "MC_QL_KAPPA": 0.0
+  },
+  "speed": 1.0,
+  "attain_s": 1.0319999999999965,
+  "state_at_step": {
+    "roll_deg": 120.72869873046875,
+    "pitch_deg": 0.6210966110229492,
+    "yaw_deg": 98.06916046142578,
+    "rates_rad_s": [
+      -0.03957493603229523,
+      -0.06643614917993546,
+      0.0470995269715786
+    ],
+    "alt_m": 46.570465087890625,
+    "q_wxyz": [
+      0.3273489773273468,
+      0.5676301121711731,
+      0.6583912968635559,
+      0.37035077810287476
+    ]
+  },
+  "t_wall_step": 1795596205.9457574,
+  "t_sim_step_approx": 42.187999999999995,
+  "alt_before_step_m": 50.013736724853516,
+  "alt_min_m": 29.081417083740234,
+  "state_after_recover": {
+    "roll_deg": -3.6227736473083496,
+    "pitch_deg": 0.10923133045434952,
+    "alt_m": 29.081417083740234,
+    "speed": 12.699652481242516
+  },
+  "alt_after_brake_m": 19.30971908569336,
+  "ulog": "/home/gera/Projects/quaternion-attitude-sitl/logs/s2_lin/lipschitz_120.ulg",
+  "recordings": []
+}
