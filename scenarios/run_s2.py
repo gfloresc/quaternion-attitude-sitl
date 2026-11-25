@@ -40,7 +40,7 @@ async def fly(a, info: dict, gz=None, out_dir=None, name=None):
     sel = GAINS["controllers"][a.controller]["MC_ATT_CTRL_SEL"]
     await drone.param.set_param_int("MC_ATT_CTRL_SEL", 0)
     if a.record and gz is not None:
-        gz.follow_config(offset=(-9.0, -6.0, 1.0), tau=a.follow_tau)   # fast rig: the vehicle falls at up to 10 m/s
+        gz.follow_config(offset=tuple(a.follow_offset), tau=a.follow_tau)   # fast rig: the vehicle falls at up to 10 m/s
         gz.start_recording(out_dir, name, cameras=("follow",))
         await sim_sleep(state, 1.0)
     # low thrust while tilting: at 90 deg the thrust is horizontal and would otherwise give
@@ -106,6 +106,7 @@ def main():
     ap.add_argument("--record", action="store_true", help="record the tripod/follow cameras (uses the <world>_cam world)")
     ap.add_argument("--override", nargs="*", default=[], help="PARAM=value overrides of gains.yaml (tuning)")
     ap.add_argument("--follow-tau", type=float, default=0.15, help="time constant of the follow camera [s]; 0.04 keeps the falling vehicle centred")
+    ap.add_argument("--follow-offset", type=float, nargs=3, default=[-9.0, -6.0, 1.0], help="follow camera offset from the vehicle, world frame [m]; closer for the paper photo sequence")
     ap.add_argument("--outdir", default="s2", help="logs/<outdir>")
     a = ap.parse_args()
     if a.record and not a.world.endswith("_follow"):
