@@ -147,7 +147,7 @@ def ideal_regulation():
     return t, np.linalg.norm(qe[:, 1:], axis=1), np.linalg.norm(wt, axis=1), tau
 
 
-def fig6(out, compact, tmax=2.0):
+def fig6(out, compact, tmax=1.5):   # the SITL windows are 1.5 s long
     data = {c: load(f"s2_{c}_90") for c in ["lipschitz", "native", "pd", "ftsmc"]}
     tr, qr, wr, taur = ideal_regulation(); m = tr <= tmax; rec = Rec()
     fig, ax = plt.subplots(2, 1, sharex=True) if compact else plt.subplots(2, 2, sharex=True)
