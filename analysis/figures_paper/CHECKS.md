@@ -30,7 +30,7 @@ In Fig. 6(c), `tau_1 ideal` is dotted black.
 | 5 | S2: delta = 0.70 / 0.50 / 0.26, rho <= 0.25, bound (59) <= 0.2 | delta 0.704 / 0.500 / 0.258 and rho 0.22 / 0.25 / 0.17 rad/s: OK. **Loose:** for these initial conditions (59) asks only k3 > 0.004; the value 0.2 is the one of the native run at 150 deg (rho = 1.76 rad/s). |
 | 6 | S1: bias and pulses up to 0.6 N m in roll; offset = bias norm / k3 | OK. Bias (0.030, -0.0225, 0.015) N m, norm 0.0404, so 0.0202; measured offset 0.0173 to 0.0176. Largest roll pulse 0.60 N m over the bias. |
 | 7 | Table IV | All 52 values agree with the metrics, with one rounding: tracking RMS of the proposed law is 0.02751, which rounds to **0.028** (table and text say 0.027). |
-| 8 | Video narration against Table IV | Two differences. S2: the video says 0.91 s at 90 deg (camera re-run); Table IV says 0.86 s, and 0.91 s is the QFTSMC value there. S5: the video says 0.028 (see 7). The figure-eight value in the video (0.054) is also from a re-run; the text says 0.053. S1 agrees (6.8 deg, 0.18 s, 0.24 s, 16 times). |
+| 8 | Video narration against Table IV | Two differences. S2: the video says 0.91 s at 90 deg (camera re-run); Table IV says 0.86 s, and 0.91 s is the QFTSMC value there. S5: the video says 0.028 (see 7). The figure-eight value in the video (0.054) is also from a re-run; the text says 0.053. S1 agrees (6.8 deg, 0.18 s, 0.24 s, 16 times). **Fixed:** the narration now quotes the tables (0.86 s, 0.053); 0.028 matches the corrected Table IV. |
 
 ## Other statements checked
 

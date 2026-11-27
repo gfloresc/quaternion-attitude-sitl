@@ -50,7 +50,7 @@ def main():
                    f"{num(q['recovery_max'])}; their torque variations are {num(p['TV_tau'], 0)} and {num(q['TV_tau'], 0)} newton metres.")
         n.append(dict(id="s1_compare", text=txt))
     if "90" in s2 and "lipschitz" in s2["90"]:
-        r = load("s2_cam").get("90", {}).get("lipschitz", s2["90"]["lipschitz"])   # the run shown in the video (same scenario)
+        r = s2["90"]["lipschitz"]   # the S2 table of the paper (the footage is the s2_cam re-run, ~0.05 s run-to-run spread)
         n.append(dict(id="card_s2", text="Second experiment: large-angle recovery. The vehicle is tilted to 90, 120 and 150 degrees of roll. "
                       "Then our controller takes over, and must bring it back to level."))
         n.append(dict(id="s2", text=f"Released at 90 degrees of roll, the vehicle is level in {num(r['ts_5pct'])} seconds, losing "
@@ -66,11 +66,10 @@ def main():
         if sm["qv_rms_ss"] < p["qv_rms_ss"]:
             txt += f" The sliding mode gets closer, with {num(sm['TV_tau'] / p['TV_tau'], 0)} times more torque variation."
         n.append(dict(id="s5_compare", text=txt))
-    top = load("s3_top").get("6_yawhold", {})
     key = "6_yawhold" if "6_yawhold" in s3 else "6"
     if key in s3 and "native" in s3[key]:
         r = s3[key]; prop = "lipschitz_ff1" if "lipschitz_ff1" in r else "lipschitz"
-        e = top.get(prop, r[prop])["qv_rms"]     # the run shown in the video (same scenario, fixed camera)
+        e = r[prop]["qv_rms"]     # the S3 table of the paper (the footage is the s3_top re-run, fixed camera)
         n.append(dict(id="card_s3", text="Fourth experiment: a figure-eight trajectory. Here, the default position controller of PX4 "
                       "generates the attitude reference, and our controller tracks it."))
         txt = f"The vehicle follows the figure-eight, with an attitude tracking error of {num(e, 3)}"

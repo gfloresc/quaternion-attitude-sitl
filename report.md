@@ -685,10 +685,11 @@ bound `k3 > 0.02–0.2` depending on ρ, far below k3 = 2.
     (`logs/s3_top/`, `--camera top`) so that the reference and the flown path can be drawn in
     space; its metrics (`analysis/out/s3_top_metrics.json`: RMS 0.054) match the S3 table (0.053).
     S2 is likewise a re-run of the proposed controller with a faster follow camera
-    (`logs/s2_cam/`, `--follow-tau 0.04`) that keeps the falling vehicle centred; the narration
-    quotes that run (`t_s` = 0.91 / 0.96 / 1.06 s at 90 / 120 / 150°, against 0.86 / 0.92 / 1.02 s
-    in the S2 tables: the run-to-run spread of this scenario is about 0.05 s, because the
-    hand-over instant is set from the offboard script).
+    (`logs/s2_cam/`, `--follow-tau 0.04`) that keeps the falling vehicle centred; that run gives
+    `t_s` = 0.91 / 0.96 / 1.06 s at 90 / 120 / 150°, against 0.86 / 0.92 / 1.02 s in the S2 tables
+    (the run-to-run spread of this scenario is about 0.05 s, because the hand-over instant is set
+    from the offboard script). The narration quotes the S2 and S3 tables (0.86 s, 0.053), the
+    values of the paper, not these re-runs.
 
 ## 9. Checklist (SPEC Sec. 13)
 

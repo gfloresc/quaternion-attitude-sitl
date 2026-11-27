@@ -24,7 +24,7 @@ shots:
   text: 'Second experiment: large-angle recovery. The vehicle is tilted to 90, 120 and 150 degrees of roll. Then our controller
     takes over, and must bring it back to level.'
 - id: s2
-  text: Released at 90 degrees of roll, the vehicle is level in 0.91 seconds, losing 14.1 metres of altitude. The gain condition
+  text: Released at 90 degrees of roll, the vehicle is level in 0.86 seconds, losing 14.1 metres of altitude. The gain condition
     of Theorem 1 holds for this initial set.
 - id: card_s5
   text: 'Third experiment: attitude tracking. The vehicle follows the tracking reference of the paper, 90 degrees of yaw and
@@ -36,7 +36,7 @@ shots:
   text: 'Fourth experiment: a figure-eight trajectory. Here, the default position controller of PX4 generates the attitude
     reference, and our controller tracks it.'
 - id: s3
-  text: The vehicle follows the figure-eight, with an attitude tracking error of 0.054, half that of the native cascade, within
+  text: The vehicle follows the figure-eight, with an attitude tracking error of 0.053, half that of the native cascade, within
     the same torque limit.
 - id: card_s6
   text: 'Last experiment: a suspended load. The vehicle carries 200 grams on a cable, and moves two metres and back, which
