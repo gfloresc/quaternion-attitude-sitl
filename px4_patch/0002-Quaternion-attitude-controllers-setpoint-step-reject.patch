@@ -1,0 +1,531 @@
+From 63f6fd60739de03a66aff89aa33c5555f6191dd7 Mon Sep 17 00:00:00 2001
+From: Gerardo Flores <gflorescolunga@gmail.com>
+Date: Mon, 9 Nov 2026 03:32:54 -0600
+Subject: [PATCH 2/8] Quaternion attitude controllers: setpoint-step rejection,
+ yaw torque saturation, BodyTorqueSchedule gz plugin, logger fixes
+
+- QuatAttitudeModuleBase: a setpoint change faster than MC_QA_WD_MAX is a step, not a
+  velocity (reset the Omega_d / dOmega_d differentiator); MC_QA_TAU_MAX_Y saturates the
+  yaw torque at the x500 yaw authority (0.19 N m), reported in status.saturated
+- gz_plugins/body_torque_schedule: world system applying a deterministic body-frame
+  torque schedule (bias + pulses) to a link, publishing the applied wrench
+- logger: enlarge the ULog format buffer (estimator_status_flags truncation in v1.17.0),
+  log quat_att_control_status unconditionally
+---
+ .../QuatAttitudeModuleBase.cpp                |  28 ++-
+ .../QuatAttitudeModuleBase.hpp                |   4 +-
+ src/modules/logger/logged_topics.cpp          |   4 +-
+ src/modules/logger/messages.h                 |   4 +-
+ .../mc_quat_lipschitz_att_params.c            |  30 +++
+ .../simulation/gz_plugins/CMakeLists.txt      |   5 +-
+ .../BodyTorqueSchedule.cpp                    | 182 ++++++++++++++++++
+ .../BodyTorqueSchedule.hpp                    | 123 ++++++++++++
+ .../body_torque_schedule/CMakeLists.txt       |  15 ++
+ 9 files changed, 382 insertions(+), 13 deletions(-)
+ create mode 100644 src/modules/simulation/gz_plugins/body_torque_schedule/BodyTorqueSchedule.cpp
+ create mode 100644 src/modules/simulation/gz_plugins/body_torque_schedule/BodyTorqueSchedule.hpp
+ create mode 100644 src/modules/simulation/gz_plugins/body_torque_schedule/CMakeLists.txt
+
+diff --git a/src/lib/quat_attitude_control/QuatAttitudeModuleBase.cpp b/src/lib/quat_attitude_control/QuatAttitudeModuleBase.cpp
+index 7fe24f03ed..9d97ae59d7 100644
+--- a/src/lib/quat_attitude_control/QuatAttitudeModuleBase.cpp
++++ b/src/lib/quat_attitude_control/QuatAttitudeModuleBase.cpp
+@@ -97,10 +97,12 @@ void QuatAttitudeModuleBase::updateReference(const vehicle_attitude_setpoint_s &
+ 	if (_have_setpoint) {
+ 		const float dt = (sp.timestamp - _sp_timestamp) * 1e-6f;
+ 
+-		if (dt > 0.0005f && dt < 0.2f) {
+-			Quatf dq = _q_d.inversed() * q_d;
+-			dq.canonicalize();
+-			const Vector3f theta = AxisAnglef(dq);   // rotation vector, desired body frame
++		Quatf dq = _q_d.inversed() * q_d;
++		dq.canonicalize();
++		const Vector3f theta = AxisAnglef(dq);   // rotation vector, desired body frame
++		const bool jump = (dt > 0.0005f) && (theta.norm() / dt > _common.wd_max.get());
++
++		if (dt > 0.0005f && dt < 0.2f && !jump) {
+ 			const Vector3f omega_raw = theta / dt;
+ 			const Vector3f omega_filt = _omega_d_filter.update(omega_raw, dt);
+ 
+@@ -112,8 +114,10 @@ void QuatAttitudeModuleBase::updateReference(const vehicle_attitude_setpoint_s &
+ 			_omega_d = (mode >= 1) ? omega_filt : Vector3f{};
+ 			_omega_d_dot = (mode >= 2) ? omega_dot_filt : Vector3f{};
+ 
+-		} else if (dt >= 0.2f) {
+-			// gap in the setpoint stream: restart the differentiator
++		} else if (dt >= 0.2f || jump) {
++			// gap in the setpoint stream, or a setpoint *step* (rotation faster than MC_QA_WD_MAX,
++			// e.g. the S2 attitude step): a discontinuity is not a velocity -> restart the
++			// differentiator so the law runs as pure regulation towards the new setpoint
+ 			_omega_d.setZero();
+ 			_omega_d_dot.setZero();
+ 			_omega_d_prev_filt.setZero();
+@@ -217,7 +221,17 @@ void QuatAttitudeModuleBase::Run()
+ 	_omega_d_dot.copyTo(st.omega_d_dot);
+ 
+ 	if (run) {
+-		const Vector3f tau_nm = computeTorqueNm(_q, omega, _q_d, _omega_d, _omega_d_dot, st);
++		Vector3f tau_nm = computeTorqueNm(_q, omega, _q_d, _omega_d, _omega_d_dot, st);
++
++		// yaw has ~10x less authority than roll/pitch on the x500: component-wise
++		// saturation of the yaw torque (SPEC Sec. 3 allows component-wise saturation;
++		// it is reported through status.saturated)
++		const float ty = _common.tau_max_y.get();
++
++		if (ty > 0.f && fabsf(tau_nm(2)) > ty) {
++			tau_nm(2) = (tau_nm(2) > 0.f) ? ty : -ty;
++			st.saturated = true;
++		}
+ 
+ 		// N m -> normalized through the measured allocator mapping
+ 		Vector3f tau_norm(tau_nm(0) / _common.trq_r.get(), tau_nm(1) / _common.trq_p.get(),
+diff --git a/src/lib/quat_attitude_control/QuatAttitudeModuleBase.hpp b/src/lib/quat_attitude_control/QuatAttitudeModuleBase.hpp
+index c2dd3dce5f..e915ea9a83 100644
+--- a/src/lib/quat_attitude_control/QuatAttitudeModuleBase.hpp
++++ b/src/lib/quat_attitude_control/QuatAttitudeModuleBase.hpp
+@@ -162,7 +162,9 @@ private:
+ 			(ParamFloat<px4::params::MC_QA_TRQ_Y>) trq_y,
+ 			(ParamInt<px4::params::MC_QA_FF_MODE>) ff_mode,
+ 			(ParamFloat<px4::params::MC_QA_WD_CUT>) wd_cut,
+-			(ParamFloat<px4::params::MC_QA_WDD_CUT>) wdd_cut
++			(ParamFloat<px4::params::MC_QA_WDD_CUT>) wdd_cut,
++			(ParamFloat<px4::params::MC_QA_WD_MAX>) wd_max,
++			(ParamFloat<px4::params::MC_QA_TAU_MAX_Y>) tau_max_y
+ 		)
+ 	} _common{this};
+ };
+diff --git a/src/modules/logger/logged_topics.cpp b/src/modules/logger/logged_topics.cpp
+index fa406d13bf..143c17de6c 100644
+--- a/src/modules/logger/logged_topics.cpp
++++ b/src/modules/logger/logged_topics.cpp
+@@ -215,7 +215,7 @@ void LoggedTopics::add_default_topics()
+ 	add_topic("actuator_servos", 100);
+ 	add_topic_multi("vehicle_thrust_setpoint", 20, 2);
+ 	add_topic_multi("vehicle_torque_setpoint", 20, 2);
+-	add_optional_topic("quat_att_control_status");
++	add_topic("quat_att_control_status");
+ 
+ 	// SYS_HITL: default ground truth logging for simulation
+ 	int32_t sys_hitl = 0;
+@@ -285,7 +285,7 @@ void LoggedTopics::add_high_rate_topics()
+ 	add_topic("actuator_servos");
+ 	add_topic_multi("vehicle_thrust_setpoint", 0, 2);
+ 	add_topic_multi("vehicle_torque_setpoint", 0, 2);
+-	add_optional_topic("quat_att_control_status");
++	add_topic("quat_att_control_status");
+ }
+ 
+ void LoggedTopics::add_debug_topics()
+diff --git a/src/modules/logger/messages.h b/src/modules/logger/messages.h
+index d676f5222c..a731175928 100644
+--- a/src/modules/logger/messages.h
++++ b/src/modules/logger/messages.h
+@@ -116,7 +116,9 @@ struct ulog_message_format_s {
+ 	uint16_t msg_size; ///< size of message - ULOG_MSG_HEADER_LEN
+ 	uint8_t msg_type = static_cast<uint8_t>(ULogMessageType::FORMAT);
+ 
+-	char format[1600];
++	// 1600 truncates estimator_status_flags in v1.17.0 ("Format ... too long") and makes
++	// the ULog unreadable by pyulog; enlarged for the SITL validation logs.
++	char format[2600];
+ };
+ 
+ /**
+diff --git a/src/modules/mc_quat_lipschitz_att/mc_quat_lipschitz_att_params.c b/src/modules/mc_quat_lipschitz_att/mc_quat_lipschitz_att_params.c
+index 91cc8be7e6..2218fd32d8 100644
+--- a/src/modules/mc_quat_lipschitz_att/mc_quat_lipschitz_att_params.c
++++ b/src/modules/mc_quat_lipschitz_att/mc_quat_lipschitz_att_params.c
+@@ -212,3 +212,33 @@ PARAM_DEFINE_FLOAT(MC_QA_WD_CUT, 20.0f);
+  * @group Quaternion Attitude Control
+  */
+ PARAM_DEFINE_FLOAT(MC_QA_WDD_CUT, 20.0f);
++
++/**
++ * Maximum plausible desired body rate for the setpoint differentiator
++ *
++ * If two consecutive attitude setpoints differ by a rotation faster than this, the
++ * change is treated as a step (not a velocity): Omega_d and dOmega_d are reset to zero
++ * and the controller regulates towards the new setpoint.
++ *
++ * @unit rad/s
++ * @min 0.5
++ * @max 50.0
++ * @decimal 2
++ * @group Quaternion Attitude Control
++ */
++PARAM_DEFINE_FLOAT(MC_QA_WD_MAX, 6.0f);
++
++/**
++ * Yaw torque saturation of the quaternion attitude controllers
++ *
++ * Component-wise saturation of the yaw torque [N m] applied after the control law by all
++ * three modules. The x500 yaw authority at hover is about 0.19 N m (one motor saturates),
++ * ten times less than roll/pitch, while the laws are isotropic. 0 disables.
++ *
++ * @unit Nm
++ * @min 0.0
++ * @max 10.0
++ * @decimal 3
++ * @group Quaternion Attitude Control
++ */
++PARAM_DEFINE_FLOAT(MC_QA_TAU_MAX_Y, 0.19f);
+diff --git a/src/modules/simulation/gz_plugins/CMakeLists.txt b/src/modules/simulation/gz_plugins/CMakeLists.txt
+index 7fc65c8b5b..de01b83bab 100644
+--- a/src/modules/simulation/gz_plugins/CMakeLists.txt
++++ b/src/modules/simulation/gz_plugins/CMakeLists.txt
+@@ -70,11 +70,12 @@ if (gz-transport_FOUND)
+     add_subdirectory(generic_motor)
+     add_subdirectory(buoyancy)
+     add_subdirectory(spacecraft_thruster)
++    add_subdirectory(body_torque_schedule)
+ 
+     # Add an alias target for each plugin
+     if (TARGET GstCameraSystem)
+-        add_custom_target(px4_gz_plugins ALL DEPENDS OpticalFlowSystem MovingPlatformController TemplatePlugin GenericMotorModelPlugin BuoyancySystemPlugin GstCameraSystem SpacecraftThrusterModelPlugin)
++        add_custom_target(px4_gz_plugins ALL DEPENDS OpticalFlowSystem MovingPlatformController TemplatePlugin GenericMotorModelPlugin BuoyancySystemPlugin GstCameraSystem SpacecraftThrusterModelPlugin BodyTorqueSchedule)
+     else()
+-        add_custom_target(px4_gz_plugins ALL DEPENDS OpticalFlowSystem MovingPlatformController TemplatePlugin GenericMotorModelPlugin BuoyancySystemPlugin SpacecraftThrusterModelPlugin)
++        add_custom_target(px4_gz_plugins ALL DEPENDS OpticalFlowSystem MovingPlatformController TemplatePlugin GenericMotorModelPlugin BuoyancySystemPlugin SpacecraftThrusterModelPlugin BodyTorqueSchedule)
+     endif()
+ endif()
+diff --git a/src/modules/simulation/gz_plugins/body_torque_schedule/BodyTorqueSchedule.cpp b/src/modules/simulation/gz_plugins/body_torque_schedule/BodyTorqueSchedule.cpp
+new file mode 100644
+index 0000000000..db4da1fcef
+--- /dev/null
++++ b/src/modules/simulation/gz_plugins/body_torque_schedule/BodyTorqueSchedule.cpp
+@@ -0,0 +1,182 @@
++/****************************************************************************
++ *
++ *   Copyright (c) 2026 Gerardo Flores. All rights reserved.
++ *
++ * Redistribution and use in source and binary forms, with or without
++ * modification, are permitted provided that the following conditions
++ * are met:
++ *
++ * 1. Redistributions of source code must retain the above copyright
++ *    notice, this list of conditions and the following disclaimer.
++ * 2. Redistributions in binary form must reproduce the above copyright
++ *    notice, this list of conditions and the following disclaimer in
++ *    the documentation and/or other materials provided with the
++ *    distribution.
++ * 3. Neither the name PX4 nor the names of its contributors may be
++ *    used to endorse or promote products derived from this software
++ *    without specific prior written permission.
++ *
++ * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
++ * "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
++ * LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS
++ * FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE
++ * COPYRIGHT OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT,
++ * INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING,
++ * BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS
++ * OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED
++ * AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT
++ * LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN
++ * ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
++ * POSSIBILITY OF SUCH DAMAGE.
++ *
++ ****************************************************************************/
++
++#include "BodyTorqueSchedule.hpp"
++
++#include <gz/plugin/Register.hh>
++#include <gz/sim/Model.hh>
++#include <gz/sim/Util.hh>
++#include <gz/sim/components/Model.hh>
++#include <gz/sim/components/Name.hh>
++#include <gz/sim/components/Pose.hh>
++#include <gz/msgs/Utility.hh>
++
++#include <chrono>
++#include <iostream>
++
++using namespace custom;
++
++GZ_ADD_PLUGIN(
++	BodyTorqueSchedule,
++	gz::sim::System,
++	BodyTorqueSchedule::ISystemConfigure,
++	BodyTorqueSchedule::ISystemPreUpdate
++)
++
++void BodyTorqueSchedule::Configure(const gz::sim::Entity &,
++				   const std::shared_ptr<const sdf::Element> &_sdf,
++				   gz::sim::EntityComponentManager &,
++				   gz::sim::EventManager &)
++{
++	if (_sdf->HasElement("model_name")) { _model_name = _sdf->Get<std::string>("model_name"); }
++
++	if (_sdf->HasElement("link_name")) { _link_name = _sdf->Get<std::string>("link_name"); }
++
++	if (_sdf->HasElement("topic_prefix")) { _prefix = _sdf->Get<std::string>("topic_prefix"); }
++
++	_node.Subscribe(_prefix + "/schedule", &BodyTorqueSchedule::onSchedule, this);
++	_node.Subscribe(_prefix + "/stop", &BodyTorqueSchedule::onStop, this);
++	_applied_pub = _node.Advertise<gz::msgs::Wrench>(_prefix + "/applied");
++
++	std::cout << "[BodyTorqueSchedule] model '" << _model_name << "' link '" << _link_name
++		  << "' topics " << _prefix << "/{schedule,stop,applied}" << std::endl;
++}
++
++void BodyTorqueSchedule::onSchedule(const gz::msgs::Float_V &_msg)
++{
++	const int n_data = _msg.data_size();
++
++	if (n_data < 4) {
++		std::cerr << "[BodyTorqueSchedule] schedule message too short" << std::endl;
++		return;
++	}
++
++	std::lock_guard<std::mutex> lock(_mutex);
++	_pending_bias.Set(_msg.data(0), _msg.data(1), _msg.data(2));
++	const int n = static_cast<int>(_msg.data(3));
++	_pending_pulses.clear();
++
++	for (int i = 0; i < n && 4 + 5 * i + 4 < n_data; i++) {
++		const int k = 4 + 5 * i;
++		_pending_pulses.push_back({_msg.data(k), _msg.data(k + 1),
++					   gz::math::Vector3d(_msg.data(k + 2), _msg.data(k + 3), _msg.data(k + 4))});
++	}
++
++	_pending = true;
++	std::cout << "[BodyTorqueSchedule] schedule received: bias " << _pending_bias << ", "
++		  << _pending_pulses.size() << " pulses" << std::endl;
++}
++
++void BodyTorqueSchedule::onStop(const gz::msgs::Empty &)
++{
++	std::lock_guard<std::mutex> lock(_mutex);
++	_pending = false;
++	_active = false;
++	_pulses.clear();
++	_bias.Set(0, 0, 0);
++	std::cout << "[BodyTorqueSchedule] schedule cleared" << std::endl;
++}
++
++bool BodyTorqueSchedule::findLink(gz::sim::EntityComponentManager &_ecm)
++{
++	const gz::sim::Entity model = _ecm.EntityByComponents(gz::sim::components::Name(_model_name),
++				      gz::sim::components::Model());
++
++	if (model == gz::sim::kNullEntity) { return false; }
++
++	_link_entity = gz::sim::Model(model).LinkByName(_ecm, _link_name);
++
++	if (_link_entity == gz::sim::kNullEntity) { return false; }
++
++	gz::sim::Link link(_link_entity);
++	link.EnableVelocityChecks(_ecm, true); // creates the WorldPose component
++	std::cout << "[BodyTorqueSchedule] attached to " << _model_name << "::" << _link_name << std::endl;
++	return true;
++}
++
++void BodyTorqueSchedule::PreUpdate(const gz::sim::UpdateInfo &_info, gz::sim::EntityComponentManager &_ecm)
++{
++	if (_info.paused) { return; }
++
++	const double t = std::chrono::duration<double>(_info.simTime).count();
++
++	{
++		std::lock_guard<std::mutex> lock(_mutex);
++
++		if (_pending) {
++			_bias = _pending_bias;
++			_pulses = _pending_pulses;
++			_t_start = t;
++			_active = true;
++			_pending = false;
++			std::cout << "[BodyTorqueSchedule] activated at sim time " << t << " s" << std::endl;
++		}
++	}
++
++	if (!_active) { return; }
++
++	if (_link_entity == gz::sim::kNullEntity && !findLink(_ecm)) { return; }
++
++	const double tau_t = t - _t_start;
++	gz::math::Vector3d torque_frd = _bias;
++
++	for (const auto &p : _pulses) {
++		if (tau_t >= p.t0 && tau_t < p.t1) { torque_frd += p.torque; }
++	}
++
++	// FRD (PX4 body) -> FLU (Gazebo body): x, -y, -z ; then body -> world
++	gz::sim::Link link(_link_entity);
++	const auto pose = link.WorldPose(_ecm);
++
++	if (!pose) { return; }
++
++	const gz::math::Vector3d torque_flu(torque_frd.X(), -torque_frd.Y(), -torque_frd.Z());
++	const gz::math::Vector3d torque_world = pose->Rot().RotateVector(torque_flu);
++
++	const bool nonzero = torque_frd.SquaredLength() > 0.0;
++
++	if (nonzero) {
++		link.AddWorldWrench(_ecm, gz::math::Vector3d::Zero, torque_world);
++	}
++
++	// publish what was applied (every step: continuous record for the analysis)
++	gz::msgs::Wrench msg;
++	gz::msgs::Set(msg.mutable_torque(), torque_frd);
++	gz::msgs::Set(msg.mutable_force(), gz::math::Vector3d::Zero);
++	auto *stamp = msg.mutable_header()->mutable_stamp();
++	const auto secs = std::chrono::duration_cast<std::chrono::seconds>(_info.simTime);
++	stamp->set_sec(static_cast<int32_t>(secs.count()));
++	stamp->set_nsec(static_cast<int32_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(_info.simTime - secs).count()));
++	_applied_pub.Publish(msg);
++	_last_nonzero = nonzero;
++}
+diff --git a/src/modules/simulation/gz_plugins/body_torque_schedule/BodyTorqueSchedule.hpp b/src/modules/simulation/gz_plugins/body_torque_schedule/BodyTorqueSchedule.hpp
+new file mode 100644
+index 0000000000..3cf4c30ca4
+--- /dev/null
++++ b/src/modules/simulation/gz_plugins/body_torque_schedule/BodyTorqueSchedule.hpp
+@@ -0,0 +1,123 @@
++/****************************************************************************
++ *
++ *   Copyright (c) 2026 Gerardo Flores. All rights reserved.
++ *
++ * Redistribution and use in source and binary forms, with or without
++ * modification, are permitted provided that the following conditions
++ * are met:
++ *
++ * 1. Redistributions of source code must retain the above copyright
++ *    notice, this list of conditions and the following disclaimer.
++ * 2. Redistributions in binary form must reproduce the above copyright
++ *    notice, this list of conditions and the following disclaimer in
++ *    the documentation and/or other materials provided with the
++ *    distribution.
++ * 3. Neither the name PX4 nor the names of its contributors may be
++ *    used to endorse or promote products derived from this software
++ *    without specific prior written permission.
++ *
++ * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
++ * "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
++ * LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS
++ * FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE
++ * COPYRIGHT OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT,
++ * INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING,
++ * BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS
++ * OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED
++ * AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT
++ * LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN
++ * ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
++ * POSSIBILITY OF SUCH DAMAGE.
++ *
++ ****************************************************************************/
++
++/**
++ * @file BodyTorqueSchedule.hpp
++ *
++ * Gazebo world system that applies a deterministic schedule of *body-frame*
++ * disturbance torques (constant bias + rectangular pulses) to one link, for the
++ * SITL validation of the attitude controllers (SPEC Sec. 7).
++ *
++ * SDF:
++ *   <plugin filename="BodyTorqueSchedule" name="custom::BodyTorqueSchedule">
++ *     <model_name>x500_0</model_name>
++ *     <link_name>base_link</link_name>
++ *     <topic_prefix>/quat_att/disturbance</topic_prefix>
++ *   </plugin>
++ *
++ * Topics (prefix = topic_prefix):
++ *   prefix/schedule  (gz.msgs.Float_V, subscribed)
++ *       [bias_x, bias_y, bias_z, n, (t0, t1, tx, ty, tz) x n]
++ *       torques in N m in the PX4 body frame (FRD: x forward, y right, z down),
++ *       times in seconds relative to the first simulation step after reception.
++ *   prefix/stop      (gz.msgs.Empty, subscribed): clears the schedule.
++ *   prefix/applied   (gz.msgs.Wrench, published every step while a schedule is
++ *       active): torque actually applied in the FRD body frame, header stamp =
++ *       simulation time.  Used to log the disturbance next to the ULog.
++ *
++ * The torque is rotated to the world frame with the link's current pose and
++ * applied with Link::AddWorldWrench for one step, every step, so the result is
++ * a body-fixed torque independent of the vehicle attitude.
++ */
++
++#pragma once
++
++#include <gz/sim/System.hh>
++#include <gz/sim/Link.hh>
++#include <gz/transport/Node.hh>
++#include <gz/msgs/float_v.pb.h>
++#include <gz/msgs/empty.pb.h>
++#include <gz/msgs/wrench.pb.h>
++
++#include <mutex>
++#include <string>
++#include <vector>
++
++namespace custom
++{
++
++struct TorquePulse {
++	double t0;
++	double t1;
++	gz::math::Vector3d torque; // FRD, N m
++};
++
++class BodyTorqueSchedule :
++	public gz::sim::System,
++	public gz::sim::ISystemConfigure,
++	public gz::sim::ISystemPreUpdate
++{
++public:
++	void Configure(const gz::sim::Entity &_entity,
++		       const std::shared_ptr<const sdf::Element> &_sdf,
++		       gz::sim::EntityComponentManager &_ecm,
++		       gz::sim::EventManager &_eventMgr) final;
++
++	void PreUpdate(const gz::sim::UpdateInfo &_info,
++		       gz::sim::EntityComponentManager &_ecm) final;
++
++private:
++	void onSchedule(const gz::msgs::Float_V &_msg);
++	void onStop(const gz::msgs::Empty &_msg);
++	bool findLink(gz::sim::EntityComponentManager &_ecm);
++
++	std::string _model_name{"x500_0"};
++	std::string _link_name{"base_link"};
++	std::string _prefix{"/quat_att/disturbance"};
++
++	gz::sim::Entity _link_entity{gz::sim::kNullEntity};
++	gz::transport::Node _node;
++	gz::transport::Node::Publisher _applied_pub;
++
++	std::mutex _mutex;
++	bool _pending{false};      // schedule received, waiting for the first step
++	bool _active{false};
++	double _t_start{0.0};      // sim time at activation [s]
++	gz::math::Vector3d _bias{0, 0, 0};
++	std::vector<TorquePulse> _pulses;
++	gz::math::Vector3d _pending_bias{0, 0, 0};
++	std::vector<TorquePulse> _pending_pulses;
++	bool _last_nonzero{false};
++};
++
++} // namespace custom
+diff --git a/src/modules/simulation/gz_plugins/body_torque_schedule/CMakeLists.txt b/src/modules/simulation/gz_plugins/body_torque_schedule/CMakeLists.txt
+new file mode 100644
+index 0000000000..b2f814a3ee
+--- /dev/null
++++ b/src/modules/simulation/gz_plugins/body_torque_schedule/CMakeLists.txt
+@@ -0,0 +1,15 @@
++project(BodyTorqueSchedule)
++
++add_library(${PROJECT_NAME} SHARED
++    BodyTorqueSchedule.cpp
++)
++
++target_link_libraries(${PROJECT_NAME}
++    PUBLIC ${GZ_PLUGIN_TARGET}
++    PUBLIC ${GZ_SIM_TARGET}
++    PUBLIC ${GZ_TRANSPORT_TARGET}
++)
++
++target_include_directories(${PROJECT_NAME}
++    PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}
++)
+-- 
+2.34.1
+

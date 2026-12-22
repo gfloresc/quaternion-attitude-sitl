@@ -1,0 +1,281 @@
+From c3d417ebbd219f5ad9cc31e83094e703bc48a93c Mon Sep 17 00:00:00 2001
+From: Gerardo Flores <gflorescolunga@gmail.com>
+Date: Mon, 9 Nov 2026 06:09:31 -0600
+Subject: [PATCH 4/8] FollowCamera gz plugin: eased follow camera rig for the
+ video recordings
+
+---
+ .../simulation/gz_plugins/CMakeLists.txt      |   5 +-
+ .../gz_plugins/follow_camera/CMakeLists.txt   |  15 +++
+ .../gz_plugins/follow_camera/FollowCamera.cpp | 122 ++++++++++++++++++
+ .../gz_plugins/follow_camera/FollowCamera.hpp |  88 +++++++++++++
+ 4 files changed, 228 insertions(+), 2 deletions(-)
+ create mode 100644 src/modules/simulation/gz_plugins/follow_camera/CMakeLists.txt
+ create mode 100644 src/modules/simulation/gz_plugins/follow_camera/FollowCamera.cpp
+ create mode 100644 src/modules/simulation/gz_plugins/follow_camera/FollowCamera.hpp
+
+diff --git a/src/modules/simulation/gz_plugins/CMakeLists.txt b/src/modules/simulation/gz_plugins/CMakeLists.txt
+index de01b83bab..4aa4c0ded2 100644
+--- a/src/modules/simulation/gz_plugins/CMakeLists.txt
++++ b/src/modules/simulation/gz_plugins/CMakeLists.txt
+@@ -71,11 +71,12 @@ if (gz-transport_FOUND)
+     add_subdirectory(buoyancy)
+     add_subdirectory(spacecraft_thruster)
+     add_subdirectory(body_torque_schedule)
++    add_subdirectory(follow_camera)
+ 
+     # Add an alias target for each plugin
+     if (TARGET GstCameraSystem)
+-        add_custom_target(px4_gz_plugins ALL DEPENDS OpticalFlowSystem MovingPlatformController TemplatePlugin GenericMotorModelPlugin BuoyancySystemPlugin GstCameraSystem SpacecraftThrusterModelPlugin BodyTorqueSchedule)
++        add_custom_target(px4_gz_plugins ALL DEPENDS OpticalFlowSystem MovingPlatformController TemplatePlugin GenericMotorModelPlugin BuoyancySystemPlugin GstCameraSystem SpacecraftThrusterModelPlugin BodyTorqueSchedule FollowCamera)
+     else()
+-        add_custom_target(px4_gz_plugins ALL DEPENDS OpticalFlowSystem MovingPlatformController TemplatePlugin GenericMotorModelPlugin BuoyancySystemPlugin SpacecraftThrusterModelPlugin BodyTorqueSchedule)
++        add_custom_target(px4_gz_plugins ALL DEPENDS OpticalFlowSystem MovingPlatformController TemplatePlugin GenericMotorModelPlugin BuoyancySystemPlugin SpacecraftThrusterModelPlugin BodyTorqueSchedule FollowCamera)
+     endif()
+ endif()
+diff --git a/src/modules/simulation/gz_plugins/follow_camera/CMakeLists.txt b/src/modules/simulation/gz_plugins/follow_camera/CMakeLists.txt
+new file mode 100644
+index 0000000000..3dc448cd41
+--- /dev/null
++++ b/src/modules/simulation/gz_plugins/follow_camera/CMakeLists.txt
+@@ -0,0 +1,15 @@
++project(FollowCamera)
++
++add_library(${PROJECT_NAME} SHARED
++    FollowCamera.cpp
++)
++
++target_link_libraries(${PROJECT_NAME}
++    PUBLIC ${GZ_PLUGIN_TARGET}
++    PUBLIC ${GZ_SIM_TARGET}
++    PUBLIC ${GZ_TRANSPORT_TARGET}
++)
++
++target_include_directories(${PROJECT_NAME}
++    PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}
++)
+diff --git a/src/modules/simulation/gz_plugins/follow_camera/FollowCamera.cpp b/src/modules/simulation/gz_plugins/follow_camera/FollowCamera.cpp
+new file mode 100644
+index 0000000000..1811dd6728
+--- /dev/null
++++ b/src/modules/simulation/gz_plugins/follow_camera/FollowCamera.cpp
+@@ -0,0 +1,122 @@
++/****************************************************************************
++ *
++ *   Copyright (c) 2026 Gerardo Flores. All rights reserved.
++ *
++ * Redistribution and use in source and binary forms, with or without
++ * modification, are permitted provided that the following conditions
++ * are met:
++ *
++ * 1. Redistributions of source code must retain the above copyright
++ *    notice, this list of conditions and the following disclaimer.
++ * 2. Redistributions in binary form must reproduce the above copyright
++ *    notice, this list of conditions and the following disclaimer in
++ *    the documentation and/or other materials provided with the
++ *    distribution.
++ * 3. Neither the name PX4 nor the names of its contributors may be
++ *    used to endorse or promote products derived from this software
++ *    without specific prior written permission.
++ *
++ * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
++ * "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
++ * LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS
++ * FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE
++ * COPYRIGHT OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT,
++ * INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING,
++ * BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS
++ * OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED
++ * AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT
++ * LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN
++ * ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
++ * POSSIBILITY OF SUCH DAMAGE.
++ *
++ ****************************************************************************/
++
++#include "FollowCamera.hpp"
++
++#include <gz/plugin/Register.hh>
++#include <gz/sim/Model.hh>
++#include <gz/sim/Util.hh>
++#include <gz/sim/components/Model.hh>
++#include <gz/sim/components/Name.hh>
++#include <gz/sim/components/Pose.hh>
++
++#include <chrono>
++#include <cmath>
++#include <iostream>
++
++using namespace custom;
++
++GZ_ADD_PLUGIN(
++	FollowCamera,
++	gz::sim::System,
++	FollowCamera::ISystemConfigure,
++	FollowCamera::ISystemPreUpdate
++)
++
++void FollowCamera::Configure(const gz::sim::Entity &, const std::shared_ptr<const sdf::Element> &_sdf,
++			     gz::sim::EntityComponentManager &, gz::sim::EventManager &)
++{
++	if (_sdf->HasElement("camera_model")) { _camera_model = _sdf->Get<std::string>("camera_model"); }
++
++	if (_sdf->HasElement("target_model")) { _target_model = _sdf->Get<std::string>("target_model"); }
++
++	if (_sdf->HasElement("offset")) { _offset = _sdf->Get<gz::math::Vector3d>("offset"); }
++
++	if (_sdf->HasElement("time_constant")) { _tau = _sdf->Get<double>("time_constant"); }
++
++	if (_sdf->HasElement("orbit_rate")) { _orbit_rate = _sdf->Get<double>("orbit_rate"); }
++
++	std::cout << "[FollowCamera] '" << _camera_model << "' follows '" << _target_model << "' offset " << _offset << std::endl;
++}
++
++void FollowCamera::PreUpdate(const gz::sim::UpdateInfo &_info, gz::sim::EntityComponentManager &_ecm)
++{
++	if (_info.paused) { return; }
++
++	if (_cam == gz::sim::kNullEntity) {
++		_cam = _ecm.EntityByComponents(gz::sim::components::Name(_camera_model), gz::sim::components::Model());
++	}
++
++	if (_target == gz::sim::kNullEntity) {
++		_target = _ecm.EntityByComponents(gz::sim::components::Name(_target_model), gz::sim::components::Model());
++	}
++
++	if (_cam == gz::sim::kNullEntity || _target == gz::sim::kNullEntity) { return; }
++
++	const auto target_pose = gz::sim::worldPose(_target, _ecm);
++	const double t = std::chrono::duration<double>(_info.simTime).count();
++	const double dt = _init ? std::max(1e-4, t - _t_prev) : 0.0;
++	_t_prev = t;
++
++	gz::math::Vector3d off = _offset;
++
++	if (std::fabs(_orbit_rate) > 1e-12) {
++		const double a = _orbit_rate * t;
++		off.Set(_offset.X() * std::cos(a) - _offset.Y() * std::sin(a), _offset.X() * std::sin(a) + _offset.Y() * std::cos(a), _offset.Z());
++	}
++
++	const gz::math::Vector3d pos_des = target_pose.Pos() + off;
++	const gz::math::Vector3d look_des = target_pose.Pos();
++
++	if (!_init) {
++		_pos = pos_des; _look = look_des; _init = true;
++
++	} else {
++		const double a = 1.0 - std::exp(-dt / _tau);
++		_pos += (pos_des - _pos) * a;
++		_look += (look_des - _look) * a;
++	}
++
++	// orientation: x axis of the camera link towards the look point (gz camera looks along +x)
++	const gz::math::Vector3d d = _look - _pos;
++	const double yaw = std::atan2(d.Y(), d.X());
++	const double pitch = -std::atan2(d.Z(), std::hypot(d.X(), d.Y()));
++	const gz::math::Pose3d pose(_pos, gz::math::Quaterniond(0.0, pitch, yaw));
++
++	auto *pc = _ecm.Component<gz::sim::components::Pose>(_cam);
++
++	if (pc) {
++		*pc = gz::sim::components::Pose(pose);
++		_ecm.SetChanged(_cam, gz::sim::components::Pose::typeId, gz::sim::ComponentState::OneTimeChange);
++	}
++}
+diff --git a/src/modules/simulation/gz_plugins/follow_camera/FollowCamera.hpp b/src/modules/simulation/gz_plugins/follow_camera/FollowCamera.hpp
+new file mode 100644
+index 0000000000..2d9e7b863f
+--- /dev/null
++++ b/src/modules/simulation/gz_plugins/follow_camera/FollowCamera.hpp
+@@ -0,0 +1,88 @@
++/****************************************************************************
++ *
++ *   Copyright (c) 2026 Gerardo Flores. All rights reserved.
++ *
++ * Redistribution and use in source and binary forms, with or without
++ * modification, are permitted provided that the following conditions
++ * are met:
++ *
++ * 1. Redistributions of source code must retain the above copyright
++ *    notice, this list of conditions and the following disclaimer.
++ * 2. Redistributions in binary form must reproduce the above copyright
++ *    notice, this list of conditions and the following disclaimer in
++ *    the documentation and/or other materials provided with the
++ *    distribution.
++ * 3. Neither the name PX4 nor the names of its contributors may be
++ *    used to endorse or promote products derived from this software
++ *    without specific prior written permission.
++ *
++ * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
++ * "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
++ * LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS
++ * FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE
++ * COPYRIGHT OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT,
++ * INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING,
++ * BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS
++ * OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED
++ * AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT
++ * LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN
++ * ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
++ * POSSIBILITY OF SUCH DAMAGE.
++ *
++ ****************************************************************************/
++
++/**
++ * @file FollowCamera.hpp
++ *
++ * Gazebo world system that moves a (static, kinematic) camera-rig model so that it
++ * follows a target model with an eased (first-order) motion and always looks at it:
++ * tripod-on-rails look for the video recordings.
++ *
++ * SDF:
++ *   <plugin filename="FollowCamera" name="custom::FollowCamera">
++ *     <camera_model>video_follow</camera_model>
++ *     <target_model>x500_0</target_model>
++ *     <offset>-4 -3 2</offset>        world-frame offset of the camera from the target [m]
++ *     <time_constant>0.8</time_constant>   easing [s]
++ *     <orbit_rate>0</orbit_rate>      optional slow orbit of the offset about z [rad/s]
++ *   </plugin>
++ */
++
++#pragma once
++
++#include <gz/sim/System.hh>
++#include <gz/math/Pose3.hh>
++#include <string>
++
++namespace custom
++{
++
++class FollowCamera :
++	public gz::sim::System,
++	public gz::sim::ISystemConfigure,
++	public gz::sim::ISystemPreUpdate
++{
++public:
++	void Configure(const gz::sim::Entity &_entity,
++		       const std::shared_ptr<const sdf::Element> &_sdf,
++		       gz::sim::EntityComponentManager &_ecm,
++		       gz::sim::EventManager &_eventMgr) final;
++
++	void PreUpdate(const gz::sim::UpdateInfo &_info,
++		       gz::sim::EntityComponentManager &_ecm) final;
++
++private:
++	std::string _camera_model{"video_follow"};
++	std::string _target_model{"x500_0"};
++	gz::math::Vector3d _offset{-4, -3, 2};
++	double _tau{0.8};
++	double _orbit_rate{0.0};
++	gz::sim::Entity _cam{gz::sim::kNullEntity};
++	gz::sim::Entity _target{gz::sim::kNullEntity};
++	gz::math::Vector3d _pos;
++	gz::math::Vector3d _look;
++	bool _init{false};
++	double _t_prev{0};
++};
++
++} // namespace custom
+-- 
+2.34.1
+

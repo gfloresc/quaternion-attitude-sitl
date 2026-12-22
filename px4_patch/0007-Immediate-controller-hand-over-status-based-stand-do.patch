@@ -1,0 +1,187 @@
+From 89004edacab3bfd1aea4b885a8e8dc4979ad6819 Mon Sep 17 00:00:00 2001
+From: Gerardo Flores <gflorescolunga@gmail.com>
+Date: Mon, 9 Nov 2026 10:28:50 -0600
+Subject: [PATCH 7/8] Immediate controller hand-over (status-based stand-down
+ in mc_rate_control, no param interval in the modules); wind airframe
+ 4090_gz_x500_wind
+
+---
+ .../init.d-posix/airframes/4090_gz_x500_wind  | 51 +++++++++++++++++++
+ .../init.d-posix/airframes/CMakeLists.txt     |  1 +
+ .../QuatAttitudeModuleBase.hpp                |  3 +-
+ .../MulticopterRateControl.cpp                | 45 ++++++++--------
+ .../MulticopterRateControl.hpp                |  5 +-
+ 5 files changed, 77 insertions(+), 28 deletions(-)
+ create mode 100644 ROMFS/px4fmu_common/init.d-posix/airframes/4090_gz_x500_wind
+
+diff --git a/ROMFS/px4fmu_common/init.d-posix/airframes/4090_gz_x500_wind b/ROMFS/px4fmu_common/init.d-posix/airframes/4090_gz_x500_wind
+new file mode 100644
+index 0000000000..aec1a46a2a
+--- /dev/null
++++ b/ROMFS/px4fmu_common/init.d-posix/airframes/4090_gz_x500_wind
+@@ -0,0 +1,51 @@
++#!/bin/sh
++#
++# @name Gazebo x500 (wind-enabled variant for the attitude-controller validation)
++#
++# @type Quadrotor
++#
++
++. ${R}etc/init.d/rc.mc_defaults
++
++PX4_SIMULATOR=${PX4_SIMULATOR:=gz}
++PX4_GZ_WORLD=${PX4_GZ_WORLD:=default}
++PX4_SIM_MODEL=${PX4_SIM_MODEL:=x500_wind}
++
++param set-default SIM_GZ_EN 1
++
++param set-default CA_AIRFRAME 0
++param set-default CA_ROTOR_COUNT 4
++
++param set-default CA_ROTOR0_PX 0.13
++param set-default CA_ROTOR0_PY 0.22
++param set-default CA_ROTOR0_KM  0.05
++
++param set-default CA_ROTOR1_PX -0.13
++param set-default CA_ROTOR1_PY -0.20
++param set-default CA_ROTOR1_KM  0.05
++
++param set-default CA_ROTOR2_PX 0.13
++param set-default CA_ROTOR2_PY -0.22
++param set-default CA_ROTOR2_KM -0.05
++
++param set-default CA_ROTOR3_PX -0.13
++param set-default CA_ROTOR3_PY 0.20
++param set-default CA_ROTOR3_KM -0.05
++
++param set-default SIM_GZ_EC_FUNC1 101
++param set-default SIM_GZ_EC_FUNC2 102
++param set-default SIM_GZ_EC_FUNC3 103
++param set-default SIM_GZ_EC_FUNC4 104
++
++param set-default SIM_GZ_EC_MIN1 150
++param set-default SIM_GZ_EC_MIN2 150
++param set-default SIM_GZ_EC_MIN3 150
++param set-default SIM_GZ_EC_MIN4 150
++
++param set-default SIM_GZ_EC_MAX1 1000
++param set-default SIM_GZ_EC_MAX2 1000
++param set-default SIM_GZ_EC_MAX3 1000
++param set-default SIM_GZ_EC_MAX4 1000
++
++param set-default MPC_THR_HOVER 0.60
++param set-default NAV_DLL_ACT 2
+diff --git a/ROMFS/px4fmu_common/init.d-posix/airframes/CMakeLists.txt b/ROMFS/px4fmu_common/init.d-posix/airframes/CMakeLists.txt
+index 4cf43413f6..56fd19354f 100644
+--- a/ROMFS/px4fmu_common/init.d-posix/airframes/CMakeLists.txt
++++ b/ROMFS/px4fmu_common/init.d-posix/airframes/CMakeLists.txt
+@@ -71,6 +71,7 @@ px4_add_romfs_files(
+ 	3011_jsbsim_hexarotor_x
+ 
+ 	4001_gz_x500
++	4090_gz_x500_wind
+ 	4002_gz_x500_depth
+ 	4003_gz_rc_cessna
+ 	4004_gz_standard_vtol
+diff --git a/src/lib/quat_attitude_control/QuatAttitudeModuleBase.hpp b/src/lib/quat_attitude_control/QuatAttitudeModuleBase.hpp
+index e915ea9a83..b6a862efcd 100644
+--- a/src/lib/quat_attitude_control/QuatAttitudeModuleBase.hpp
++++ b/src/lib/quat_attitude_control/QuatAttitudeModuleBase.hpp
+@@ -117,7 +117,8 @@ private:
+ 	uORB::Subscription _vehicle_attitude_setpoint_sub{ORB_ID(vehicle_attitude_setpoint)};
+ 	uORB::Subscription _vehicle_control_mode_sub{ORB_ID(vehicle_control_mode)};
+ 	uORB::Subscription _vehicle_status_sub{ORB_ID(vehicle_status)};
+-	uORB::SubscriptionInterval _parameter_update_sub{ORB_ID(parameter_update), 1_s};
++	// no interval: MC_ATT_CTRL_SEL changes must take effect immediately (controller hand-over)
++	uORB::Subscription _parameter_update_sub{ORB_ID(parameter_update)};
+ 
+ 	uORB::Publication<vehicle_torque_setpoint_s> _vehicle_torque_setpoint_pub{ORB_ID(vehicle_torque_setpoint)};
+ 	uORB::Publication<vehicle_thrust_setpoint_s> _vehicle_thrust_setpoint_pub{ORB_ID(vehicle_thrust_setpoint)};
+diff --git a/src/modules/mc_rate_control/MulticopterRateControl.cpp b/src/modules/mc_rate_control/MulticopterRateControl.cpp
+index c5e6bb3864..e5db319dce 100644
+--- a/src/modules/mc_rate_control/MulticopterRateControl.cpp
++++ b/src/modules/mc_rate_control/MulticopterRateControl.cpp
+@@ -187,37 +187,32 @@ MulticopterRateControl::Run()
+ 			}
+ 		}
+ 
+-		// External attitude controller selected (MC_ATT_CTRL_SEL != 0): the selected
+-		// mc_quat_*_att module publishes torque/thrust and the native cascade stands down.
+-		// Watchdog: if no external torque setpoint arrives for 300 ms while attitude control
+-		// is enabled, or attitude control is disabled (acro), this module publishes again.
+-		bool external_selected = (_param_mc_att_ctrl_sel.get() != 0);
+-
+-		if (external_selected) {
+-			vehicle_torque_setpoint_s ext{};
+-
+-			if (_external_torque_sub.update(&ext)) {
++		// External attitude controller (MC_ATT_CTRL_SEL != 0): the selected mc_quat_*_att module
++		// publishes torque/thrust and reports it in quat_att_control_status.active; the native
++		// cascade stands down while that report is fresh (< 300 ms). The hand-over therefore
++		// follows the modules themselves (immediate), not the 1 Hz parameter poll; if the module
++		// stops (or attitude control is disabled, e.g. acro), this loop publishes again.
++		quat_att_control_status_s ext{};
++
++		while (_external_status_sub.update(&ext)) {
++			if (ext.active) {
+ 				_external_torque_last = ext.timestamp;
+ 			}
++		}
+ 
+-			const bool fresh = (_external_torque_last != 0) && (hrt_elapsed_time(&_external_torque_last) < 300_ms);
+-			const bool want_external = _vehicle_control_mode.flag_control_attitude_enabled;
++		const bool fresh = (_external_torque_last != 0) && (hrt_elapsed_time(&_external_torque_last) < 300_ms);
++		const bool want_external = (_param_mc_att_ctrl_sel.get() != 0) && _vehicle_control_mode.flag_control_attitude_enabled;
+ 
+-			if (want_external && !fresh && _vehicle_control_mode.flag_armed && !_external_fallback_warned) {
+-				PX4_WARN("MC_ATT_CTRL_SEL=%" PRId32 " but no external torque setpoint, native rate control active",
+-					 _param_mc_att_ctrl_sel.get());
+-				_external_fallback_warned = true;
+-			}
+-
+-			_external_active = want_external && fresh;
++		if (want_external && !fresh && _vehicle_control_mode.flag_armed && !_external_fallback_warned) {
++			PX4_WARN("MC_ATT_CTRL_SEL=%" PRId32 " but no external controller active, native rate control active",
++				 _param_mc_att_ctrl_sel.get());
++			_external_fallback_warned = true;
++		}
+ 
+-			if (_external_active) {
+-				_external_fallback_warned = false;
+-			}
++		_external_active = fresh && _vehicle_control_mode.flag_control_attitude_enabled;
+ 
+-		} else {
+-			_external_active = false;
+-			_external_torque_last = 0;
++		if (_external_active) {
++			_external_fallback_warned = false;
+ 		}
+ 
+ 		// run the rate controller
+diff --git a/src/modules/mc_rate_control/MulticopterRateControl.hpp b/src/modules/mc_rate_control/MulticopterRateControl.hpp
+index 1ff77b2852..a53b1d14e2 100644
+--- a/src/modules/mc_rate_control/MulticopterRateControl.hpp
++++ b/src/modules/mc_rate_control/MulticopterRateControl.hpp
+@@ -51,6 +51,7 @@
+ #include <uORB/topics/battery_status.h>
+ #include <uORB/topics/control_allocator_status.h>
+ #include <uORB/topics/manual_control_setpoint.h>
++#include <uORB/topics/quat_att_control_status.h>
+ #include <uORB/topics/parameter_update.h>
+ #include <uORB/topics/rate_ctrl_status.h>
+ #include <uORB/topics/vehicle_angular_velocity.h>
+@@ -99,8 +100,8 @@ private:
+ 	uORB::Subscription _vehicle_land_detected_sub{ORB_ID(vehicle_land_detected)};
+ 	uORB::Subscription _vehicle_rates_setpoint_sub{ORB_ID(vehicle_rates_setpoint)};
+ 	uORB::Subscription _vehicle_status_sub{ORB_ID(vehicle_status)};
+-	// external quaternion attitude controllers (MC_ATT_CTRL_SEL != 0): watch their torque publications
+-	uORB::Subscription _external_torque_sub{ORB_ID(vehicle_torque_setpoint)};
++	// external quaternion attitude controllers (MC_ATT_CTRL_SEL != 0): watch their status topic
++	uORB::Subscription _external_status_sub{ORB_ID(quat_att_control_status)};
+ 
+ 	uORB::SubscriptionInterval _parameter_update_sub{ORB_ID(parameter_update), 1_s};
+ 
+-- 
+2.34.1
+

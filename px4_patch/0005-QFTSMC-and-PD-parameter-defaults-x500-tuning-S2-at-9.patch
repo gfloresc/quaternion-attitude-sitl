@@ -1,0 +1,70 @@
+From 751ba7a2637338cf73a8235c88a8c19ba51e7ce0 Mon Sep 17 00:00:00 2001
+From: Gerardo Flores <gflorescolunga@gmail.com>
+Date: Mon, 9 Nov 2026 06:13:45 -0600
+Subject: [PATCH 5/8] QFTSMC and PD parameter defaults = x500 tuning (S2 at 90
+ deg)
+
+---
+ src/modules/mc_quat_ftsmc_att/mc_quat_ftsmc_att_params.c | 9 +++++----
+ src/modules/mc_quat_pd_att/mc_quat_pd_att_params.c       | 4 ++--
+ 2 files changed, 7 insertions(+), 6 deletions(-)
+
+diff --git a/src/modules/mc_quat_ftsmc_att/mc_quat_ftsmc_att_params.c b/src/modules/mc_quat_ftsmc_att/mc_quat_ftsmc_att_params.c
+index dc85d1eb96..5568f2d2bc 100644
+--- a/src/modules/mc_quat_ftsmc_att/mc_quat_ftsmc_att_params.c
++++ b/src/modules/mc_quat_ftsmc_att/mc_quat_ftsmc_att_params.c
+@@ -37,7 +37,8 @@
+  * Parameters of the quaternion fixed-time sliding-mode baseline (MC_QSM_*).
+  * Sliding surface S = Omega~ + a1 sig(q_e)^p + a2 sig(q_e)^q,
+  * reaching law -ups S/|S| - b1 sig(S)^p1 - b2 sig(S)^q1.
+- * Defaults are a first x500 scaling of the Python baseline; final tuning in report.md.
++ * Defaults are the x500 tuning of report.md (S2 at 90 deg: same settling time as the
++ * proposed controller within the same torque budget).
+  */
+ 
+ /**
+@@ -48,7 +49,7 @@
+  * @decimal 4
+  * @group Quaternion Attitude Control
+  */
+-PARAM_DEFINE_FLOAT(MC_QSM_A1, 4.0f);
++PARAM_DEFINE_FLOAT(MC_QSM_A1, 3.0f);
+ 
+ /**
+  * QFTSMC sliding-surface gain alpha2
+@@ -100,7 +101,7 @@ PARAM_DEFINE_FLOAT(MC_QSM_B1, 0.2f);
+  * @decimal 4
+  * @group Quaternion Attitude Control
+  */
+-PARAM_DEFINE_FLOAT(MC_QSM_B2, 0.1f);
++PARAM_DEFINE_FLOAT(MC_QSM_B2, 0.08f);
+ 
+ /**
+  * QFTSMC reaching exponent p1 (< 1)
+@@ -133,7 +134,7 @@ PARAM_DEFINE_FLOAT(MC_QSM_Q1, 1.5f);
+  * @decimal 4
+  * @group Quaternion Attitude Control
+  */
+-PARAM_DEFINE_FLOAT(MC_QSM_UPS, 0.2f);
++PARAM_DEFINE_FLOAT(MC_QSM_UPS, 0.15f);
+ 
+ /**
+  * QFTSMC boundary layer phi
+diff --git a/src/modules/mc_quat_pd_att/mc_quat_pd_att_params.c b/src/modules/mc_quat_pd_att/mc_quat_pd_att_params.c
+index 917d0638b8..6c924c45b0 100644
+--- a/src/modules/mc_quat_pd_att/mc_quat_pd_att_params.c
++++ b/src/modules/mc_quat_pd_att/mc_quat_pd_att_params.c
+@@ -35,8 +35,8 @@
+  * @file mc_quat_pd_att_params.c
+  *
+  * Parameters of the quaternion/geometric PD attitude baseline (MC_QPD_*).
+- * Defaults are a first x500 scaling of the paper values; the final tuning
+- * (same effort as the proposed controller, same S2 settling target) is in report.md.
++ * Defaults are the x500 tuning of report.md (S2 at 90 deg: same settling time as the
++ * proposed controller within the same torque budget).
+  */
+ 
+ /**
+-- 
+2.34.1
+

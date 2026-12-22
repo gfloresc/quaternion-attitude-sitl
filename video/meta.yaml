@@ -10,7 +10,7 @@ affiliation_lines:
   - "Department of Automatic Control, Cinvestav-Zacatenco, Mexico City, Mexico"
 repo: "github.com/gfloresc/quaternion-attitude-sitl"
 end_kicker: "Open source"
-end_title: "Code, flight logs and the PX4 branch"
+end_title: "Code and PX4 patches"
 end_body: "G. Flores and J. Torres, Fast Without Chattering: Lipschitz Quaternion Feedback for\nExponential Attitude Regulation and Tracking Under Disturbances\ngerardo.flores@tamiu.edu"
 cover_scale: 1.45     # zoom and shift of the background frame so that the vehicle sits in the right half
 cover_shift: [60, -200]

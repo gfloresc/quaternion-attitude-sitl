@@ -1,0 +1,96 @@
+From 7829b6e6f94c2b613e901ce0e31d29b40783abe7 Mon Sep 17 00:00:00 2001
+From: Gerardo Flores <gflorescolunga@gmail.com>
+Date: Mon, 9 Nov 2026 06:25:53 -0600
+Subject: [PATCH 6/8] FollowCamera: runtime configuration topics (offset, time
+ constant, orbit rate)
+
+---
+ .../gz_plugins/follow_camera/FollowCamera.cpp | 26 +++++++++++++++++++
+ .../gz_plugins/follow_camera/FollowCamera.hpp | 13 ++++++++++
+ 2 files changed, 39 insertions(+)
+
+diff --git a/src/modules/simulation/gz_plugins/follow_camera/FollowCamera.cpp b/src/modules/simulation/gz_plugins/follow_camera/FollowCamera.cpp
+index 1811dd6728..aea3bd36c7 100644
+--- a/src/modules/simulation/gz_plugins/follow_camera/FollowCamera.cpp
++++ b/src/modules/simulation/gz_plugins/follow_camera/FollowCamera.cpp
+@@ -66,13 +66,39 @@ void FollowCamera::Configure(const gz::sim::Entity &, const std::shared_ptr<cons
+ 
+ 	if (_sdf->HasElement("orbit_rate")) { _orbit_rate = _sdf->Get<double>("orbit_rate"); }
+ 
++	if (_sdf->HasElement("topic_prefix")) { _prefix = _sdf->Get<std::string>("topic_prefix"); }
++
++	_node.Subscribe(_prefix + "/offset", &FollowCamera::onOffset, this);
++	_node.Subscribe(_prefix + "/tau", &FollowCamera::onTau, this);
++	_node.Subscribe(_prefix + "/orbit_rate", &FollowCamera::onOrbit, this);
++
+ 	std::cout << "[FollowCamera] '" << _camera_model << "' follows '" << _target_model << "' offset " << _offset << std::endl;
+ }
+ 
++void FollowCamera::onOffset(const gz::msgs::Vector3d &_msg)
++{
++	std::lock_guard<std::mutex> lock(_mutex);
++	_offset.Set(_msg.x(), _msg.y(), _msg.z());
++}
++
++void FollowCamera::onTau(const gz::msgs::Double &_msg)
++{
++	std::lock_guard<std::mutex> lock(_mutex);
++	_tau = std::max(0.01, _msg.data());
++}
++
++void FollowCamera::onOrbit(const gz::msgs::Double &_msg)
++{
++	std::lock_guard<std::mutex> lock(_mutex);
++	_orbit_rate = _msg.data();
++}
++
+ void FollowCamera::PreUpdate(const gz::sim::UpdateInfo &_info, gz::sim::EntityComponentManager &_ecm)
+ {
+ 	if (_info.paused) { return; }
+ 
++	std::lock_guard<std::mutex> lock(_mutex);
++
+ 	if (_cam == gz::sim::kNullEntity) {
+ 		_cam = _ecm.EntityByComponents(gz::sim::components::Name(_camera_model), gz::sim::components::Model());
+ 	}
+diff --git a/src/modules/simulation/gz_plugins/follow_camera/FollowCamera.hpp b/src/modules/simulation/gz_plugins/follow_camera/FollowCamera.hpp
+index 2d9e7b863f..09a9f3f900 100644
+--- a/src/modules/simulation/gz_plugins/follow_camera/FollowCamera.hpp
++++ b/src/modules/simulation/gz_plugins/follow_camera/FollowCamera.hpp
+@@ -45,13 +45,20 @@
+  *     <offset>-4 -3 2</offset>        world-frame offset of the camera from the target [m]
+  *     <time_constant>0.8</time_constant>   easing [s]
+  *     <orbit_rate>0</orbit_rate>      optional slow orbit of the offset about z [rad/s]
++ *     <topic_prefix>/video/follow</topic_prefix>
+  *   </plugin>
++ * Runtime configuration (scenario runners): <prefix>/offset (gz.msgs.Vector3d),
++ * <prefix>/tau (gz.msgs.Double), <prefix>/orbit_rate (gz.msgs.Double).
+  */
+ 
+ #pragma once
+ 
+ #include <gz/sim/System.hh>
+ #include <gz/math/Pose3.hh>
++#include <gz/transport/Node.hh>
++#include <gz/msgs/vector3d.pb.h>
++#include <gz/msgs/double.pb.h>
++#include <mutex>
+ #include <string>
+ 
+ namespace custom
+@@ -83,6 +90,12 @@ private:
+ 	gz::math::Vector3d _look;
+ 	bool _init{false};
+ 	double _t_prev{0};
++	std::string _prefix{"/video/follow"};
++	gz::transport::Node _node;
++	std::mutex _mutex;
++	void onOffset(const gz::msgs::Vector3d &_msg);
++	void onTau(const gz::msgs::Double &_msg);
++	void onOrbit(const gz::msgs::Double &_msg);
+ };
+ 
+ } // namespace custom
+-- 
+2.34.1
+

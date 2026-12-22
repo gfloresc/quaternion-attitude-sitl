@@ -1,0 +1,2434 @@
+From b4c9a4a833aea5b9abc74aa566202052ae68061b Mon Sep 17 00:00:00 2001
+From: Gerardo Flores <gflorescolunga@gmail.com>
+Date: Mon, 9 Nov 2026 02:28:02 -0600
+Subject: [PATCH 1/8] Quaternion attitude controllers: Lipschitz (proposed), PD
+ and QFTSMC modules
+
+Add three attitude-control modules that replace the mc_att_control +
+mc_rate_control cascade when selected with the new MC_ATT_CTRL_SEL parameter
+(0 native, 1 mc_quat_lipschitz_att, 2 mc_quat_pd_att, 3 mc_quat_ftsmc_att):
+
+- src/lib/quat_attitude_control: header-only controller cores templated on the
+  scalar type (Lipschitz quaternion feedback, Eq. (43) of Flores & Torres;
+  geometric PD; raw quaternion fixed-time SMC) plus QuatAttitudeModuleBase, the
+  common uORB wrapper (reference generator for Omega_d / dOmega_d by filtered
+  differentiation of vehicle_attitude_setpoint, N m -> normalized torque through
+  the measured allocator mapping MC_QA_TRQ_R/P/Y, thrust pass-through, status topic)
+- msg/QuatAttControlStatus.msg logged at full rate
+- mc_rate_control stands down while an external controller is selected and
+  publishing; 300 ms watchdog and attitude-control flag restore the native loop
+- SITL board config and rc.mc_apps start the three modules
+---
+ ROMFS/px4fmu_common/init.d/rc.mc_apps         |   8 +
+ boards/px4/sitl/default.px4board              |   3 +
+ msg/CMakeLists.txt                            |   1 +
+ msg/QuatAttControlStatus.msg                  |  27 ++
+ src/lib/CMakeLists.txt                        |   1 +
+ src/lib/quat_attitude_control/CMakeLists.txt  |  45 ++++
+ .../QuatAttitudeModuleBase.cpp                | 240 ++++++++++++++++++
+ .../QuatAttitudeModuleBase.hpp                | 168 ++++++++++++
+ .../QuatFTSMCAttitudeControl.hpp              | 112 ++++++++
+ .../QuatLipschitzAttitudeControl.hpp          | 166 ++++++++++++
+ .../QuatPDAttitudeControl.hpp                 |  66 +++++
+ src/modules/logger/logged_topics.cpp          |   2 +
+ .../mc_att_control/mc_att_control_params.c    |  18 ++
+ src/modules/mc_quat_ftsmc_att/CMakeLists.txt  |  46 ++++
+ src/modules/mc_quat_ftsmc_att/Kconfig         |   8 +
+ .../MulticopterQuatFTSMCAtt.cpp               | 124 +++++++++
+ .../MulticopterQuatFTSMCAtt.hpp               |  81 ++++++
+ .../mc_quat_ftsmc_att_params.c                | 160 ++++++++++++
+ .../mc_quat_lipschitz_att/CMakeLists.txt      |  46 ++++
+ src/modules/mc_quat_lipschitz_att/Kconfig     |   7 +
+ .../MulticopterQuatLipschitzAtt.cpp           | 124 +++++++++
+ .../MulticopterQuatLipschitzAtt.hpp           |  78 ++++++
+ .../mc_quat_lipschitz_att_params.c            | 214 ++++++++++++++++
+ src/modules/mc_quat_pd_att/CMakeLists.txt     |  46 ++++
+ src/modules/mc_quat_pd_att/Kconfig            |   7 +
+ .../mc_quat_pd_att/MulticopterQuatPDAtt.cpp   | 117 +++++++++
+ .../mc_quat_pd_att/MulticopterQuatPDAtt.hpp   |  73 ++++++
+ .../mc_quat_pd_att/mc_quat_pd_att_params.c    |  75 ++++++
+ .../MulticopterRateControl.cpp                |  41 ++-
+ .../MulticopterRateControl.hpp                |   6 +
+ 30 files changed, 2109 insertions(+), 1 deletion(-)
+ create mode 100644 msg/QuatAttControlStatus.msg
+ create mode 100644 src/lib/quat_attitude_control/CMakeLists.txt
+ create mode 100644 src/lib/quat_attitude_control/QuatAttitudeModuleBase.cpp
+ create mode 100644 src/lib/quat_attitude_control/QuatAttitudeModuleBase.hpp
+ create mode 100644 src/lib/quat_attitude_control/QuatFTSMCAttitudeControl.hpp
+ create mode 100644 src/lib/quat_attitude_control/QuatLipschitzAttitudeControl.hpp
+ create mode 100644 src/lib/quat_attitude_control/QuatPDAttitudeControl.hpp
+ create mode 100644 src/modules/mc_quat_ftsmc_att/CMakeLists.txt
+ create mode 100644 src/modules/mc_quat_ftsmc_att/Kconfig
+ create mode 100644 src/modules/mc_quat_ftsmc_att/MulticopterQuatFTSMCAtt.cpp
+ create mode 100644 src/modules/mc_quat_ftsmc_att/MulticopterQuatFTSMCAtt.hpp
+ create mode 100644 src/modules/mc_quat_ftsmc_att/mc_quat_ftsmc_att_params.c
+ create mode 100644 src/modules/mc_quat_lipschitz_att/CMakeLists.txt
+ create mode 100644 src/modules/mc_quat_lipschitz_att/Kconfig
+ create mode 100644 src/modules/mc_quat_lipschitz_att/MulticopterQuatLipschitzAtt.cpp
+ create mode 100644 src/modules/mc_quat_lipschitz_att/MulticopterQuatLipschitzAtt.hpp
+ create mode 100644 src/modules/mc_quat_lipschitz_att/mc_quat_lipschitz_att_params.c
+ create mode 100644 src/modules/mc_quat_pd_att/CMakeLists.txt
+ create mode 100644 src/modules/mc_quat_pd_att/Kconfig
+ create mode 100644 src/modules/mc_quat_pd_att/MulticopterQuatPDAtt.cpp
+ create mode 100644 src/modules/mc_quat_pd_att/MulticopterQuatPDAtt.hpp
+ create mode 100644 src/modules/mc_quat_pd_att/mc_quat_pd_att_params.c
+
+diff --git a/ROMFS/px4fmu_common/init.d/rc.mc_apps b/ROMFS/px4fmu_common/init.d/rc.mc_apps
+index adff4e963f..59c0295b01 100644
+--- a/ROMFS/px4fmu_common/init.d/rc.mc_apps
++++ b/ROMFS/px4fmu_common/init.d/rc.mc_apps
+@@ -20,6 +20,14 @@ mc_rate_control start
+ #
+ mc_att_control start
+ 
++#
++# Quaternion attitude controllers (selected with MC_ATT_CTRL_SEL, see mc_att_control params).
++# They only publish when selected; the native cascade stands down then.
++#
++mc_quat_lipschitz_att start
++mc_quat_pd_att start
++mc_quat_ftsmc_att start
++
+ if param greater -s MC_AT_EN 0
+ then
+ 	mc_autotune_attitude_control start
+diff --git a/boards/px4/sitl/default.px4board b/boards/px4/sitl/default.px4board
+index ebe4f4ca5b..b70d300f28 100644
+--- a/boards/px4/sitl/default.px4board
++++ b/boards/px4/sitl/default.px4board
+@@ -40,6 +40,9 @@ CONFIG_MODULES_MC_ATT_CONTROL=y
+ CONFIG_MODULES_MC_AUTOTUNE_ATTITUDE_CONTROL=y
+ CONFIG_MODULES_MC_HOVER_THRUST_ESTIMATOR=y
+ CONFIG_MODULES_MC_POS_CONTROL=y
++CONFIG_MODULES_MC_QUAT_FTSMC_ATT=y
++CONFIG_MODULES_MC_QUAT_LIPSCHITZ_ATT=y
++CONFIG_MODULES_MC_QUAT_PD_ATT=y
+ CONFIG_MODULES_MC_RATE_CONTROL=y
+ CONFIG_MODULES_NAVIGATOR=y
+ CONFIG_MODE_NAVIGATOR_VTOL_TAKEOFF=y
+diff --git a/msg/CMakeLists.txt b/msg/CMakeLists.txt
+index 7eda1cc316..eaab49d222 100644
+--- a/msg/CMakeLists.txt
++++ b/msg/CMakeLists.txt
+@@ -172,6 +172,7 @@ set(msg_files
+ 	Px4ioStatus.msg
+ 	QshellReq.msg
+ 	QshellRetval.msg
++	QuatAttControlStatus.msg
+ 	RadioStatus.msg
+ 	RateCtrlStatus.msg
+ 	RcChannels.msg
+diff --git a/msg/QuatAttControlStatus.msg b/msg/QuatAttControlStatus.msg
+new file mode 100644
+index 0000000000..47483f3c72
+--- /dev/null
++++ b/msg/QuatAttControlStatus.msg
+@@ -0,0 +1,27 @@
++# Status of the quaternion attitude controllers (mc_quat_lipschitz_att, mc_quat_pd_att, mc_quat_ftsmc_att).
++# Physical quantities for the SITL validation of the Lipschitz quaternion controller.
++
++uint64 timestamp          # time since system start (microseconds)
++uint64 timestamp_sample   # timestamp of the gyro sample the torque is based on (microseconds)
++
++uint8 CONTROLLER_NATIVE = 0
++uint8 CONTROLLER_LIPSCHITZ = 1
++uint8 CONTROLLER_PD = 2
++uint8 CONTROLLER_FTSMC = 3
++uint8 controller          # which module produced this sample
++
++bool active               # true if this module published vehicle_torque_setpoint this sample
++float32 dt                # controller step [s]
++
++float32[4] q_e            # quaternion error Q_d^-1 * Q (scalar first, q0e >= 0)
++float32[3] omega_tilde    # body rate error Omega - R_e^T Omega_d [rad/s]
++float32[3] omega_d        # desired body rate used as feedforward [rad/s] (desired body frame)
++float32[3] omega_d_dot    # desired body angular acceleration used as feedforward [rad/s^2]
++
++float32[3] torque_nm      # control torque after component-wise saturation [N m]
++float32[3] torque_unsat_nm # control torque before saturation [N m]
++float32[3] torque_norm    # normalized torque published to vehicle_torque_setpoint
++bool saturated            # component-wise saturation at tau_max active
++float32 lyapunov          # V (Eq. 46) with the module's gains (Lipschitz controller only)
++float32[3] sliding        # sliding variable (QFTSMC only)
++uint8 ff_mode             # 0 none, 1 Omega_d, 2 Omega_d and dOmega_d
+diff --git a/src/lib/CMakeLists.txt b/src/lib/CMakeLists.txt
+index 22e377402e..0dc98547ee 100644
+--- a/src/lib/CMakeLists.txt
++++ b/src/lib/CMakeLists.txt
+@@ -64,6 +64,7 @@ add_subdirectory(fw_performance_model EXCLUDE_FROM_ALL)
+ add_subdirectory(pid EXCLUDE_FROM_ALL)
+ add_subdirectory(pid_design EXCLUDE_FROM_ALL)
+ add_subdirectory(pure_pursuit EXCLUDE_FROM_ALL)
++add_subdirectory(quat_attitude_control EXCLUDE_FROM_ALL)
+ add_subdirectory(rate_control EXCLUDE_FROM_ALL)
+ add_subdirectory(rc EXCLUDE_FROM_ALL)
+ add_subdirectory(ringbuffer EXCLUDE_FROM_ALL)
+diff --git a/src/lib/quat_attitude_control/CMakeLists.txt b/src/lib/quat_attitude_control/CMakeLists.txt
+new file mode 100644
+index 0000000000..0db12b7223
+--- /dev/null
++++ b/src/lib/quat_attitude_control/CMakeLists.txt
+@@ -0,0 +1,45 @@
++############################################################################
++#
++#   Copyright (c) 2026 Gerardo Flores. All rights reserved.
++#
++# Redistribution and use in source and binary forms, with or without
++# modification, are permitted provided that the following conditions
++# are met:
++#
++# 1. Redistributions of source code must retain the above copyright
++#    notice, this list of conditions and the following disclaimer.
++# 2. Redistributions in binary form must reproduce the above copyright
++#    notice, this list of conditions and the following disclaimer in
++#    the documentation and/or other materials provided with the
++#    distribution.
++# 3. Neither the name PX4 nor the names of its contributors may be
++#    used to endorse or promote products derived from this software
++#    without specific prior written permission.
++#
++# THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
++# "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
++# LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS
++# FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE
++# COPYRIGHT OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT,
++# INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING,
++# BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS
++# OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED
++# AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT
++# LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN
++# ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
++# POSSIBILITY OF SUCH DAMAGE.
++#
++############################################################################
++
++# Controller cores (header-only, no uORB) + the common module wrapper shared by
++# mc_quat_lipschitz_att, mc_quat_pd_att and mc_quat_ftsmc_att.
++px4_add_library(QuatAttitudeControl
++	QuatAttitudeModuleBase.cpp
++	QuatAttitudeModuleBase.hpp
++	QuatLipschitzAttitudeControl.hpp
++	QuatPDAttitudeControl.hpp
++	QuatFTSMCAttitudeControl.hpp
++)
++target_compile_options(QuatAttitudeControl PRIVATE ${MAX_CUSTOM_OPT_LEVEL})
++target_include_directories(QuatAttitudeControl PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
++target_link_libraries(QuatAttitudeControl PRIVATE mathlib px4_work_queue)
+diff --git a/src/lib/quat_attitude_control/QuatAttitudeModuleBase.cpp b/src/lib/quat_attitude_control/QuatAttitudeModuleBase.cpp
+new file mode 100644
+index 0000000000..7fe24f03ed
+--- /dev/null
++++ b/src/lib/quat_attitude_control/QuatAttitudeModuleBase.cpp
+@@ -0,0 +1,240 @@
++/****************************************************************************
++ *
++ *   Copyright (c) 2026 Gerardo Flores. All rights reserved.
++ *
++ * Redistribution and use in source and binary forms, with or without
++ * modification, are permitted provided that the following conditions
++ * are met:
++ *
++ * 1. Redistributions of source code must retain the above copyright
++ *    notice, this list of conditions and the following disclaimer.
++ * 2. Redistributions in binary form must reproduce the above copyright
++ *    notice, this list of conditions and the following disclaimer in
++ *    the documentation and/or other materials provided with the
++ *    distribution.
++ * 3. Neither the name PX4 nor the names of its contributors may be
++ *    used to endorse or promote products derived from this software
++ *    without specific prior written permission.
++ *
++ * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
++ * "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
++ * LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS
++ * FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE
++ * COPYRIGHT OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT,
++ * INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING,
++ * BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS
++ * OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED
++ * AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT
++ * LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN
++ * ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
++ * POSSIBILITY OF SUCH DAMAGE.
++ *
++ ****************************************************************************/
++
++#include "QuatAttitudeModuleBase.hpp"
++
++#include <px4_platform_common/log.h>
++#include <drivers/drv_hrt.h>
++
++using namespace matrix;
++
++QuatAttitudeModuleBase::QuatAttitudeModuleBase(const char *name, uint8_t controller_id) :
++	ModuleParams(nullptr),
++	WorkItem(name, px4::wq_configurations::rate_ctrl),
++	_controller_id(controller_id),
++	_loop_perf(perf_alloc(PC_ELAPSED, name))
++{
++	_J.setIdentity();
++}
++
++QuatAttitudeModuleBase::~QuatAttitudeModuleBase()
++{
++	perf_free(_loop_perf);
++}
++
++bool QuatAttitudeModuleBase::init()
++{
++	if (!_vehicle_angular_velocity_sub.registerCallback()) {
++		PX4_ERR("callback registration failed");
++		return false;
++	}
++
++	updateParams();
++	parametersUpdated();
++	return true;
++}
++
++void QuatAttitudeModuleBase::parametersUpdated()
++{
++	_J.setZero();
++	_J(0, 0) = _common.jxx.get();
++	_J(1, 1) = _common.jyy.get();
++	_J(2, 2) = _common.jzz.get();
++
++	_omega_d_filter.setCutoffFreq(_common.wd_cut.get());
++	_omega_d_dot_filter.setCutoffFreq(_common.wdd_cut.get());
++
++	updateControllerParams();
++}
++
++/*
++ * Reference generator.  Omega_d is the body-frame angular velocity of the
++ * desired attitude: Q_d(k-1)^-1 * Q_d(k) = exp(1/2 theta) with theta the
++ * rotation vector in the desired body frame, Omega_d ~ theta / dt.  Both
++ * Omega_d and its derivative are low-pass filtered (first order, cutoffs
++ * MC_QA_WD_CUT / MC_QA_WDD_CUT) and held between setpoint updates.
++ */
++void QuatAttitudeModuleBase::updateReference(const vehicle_attitude_setpoint_s &sp)
++{
++	Quatf q_d(sp.q_d);
++
++	if (!q_d.isAllFinite() || q_d.norm() < 0.5f) {
++		return;
++	}
++
++	q_d.normalize();
++
++	if (_have_setpoint) {
++		const float dt = (sp.timestamp - _sp_timestamp) * 1e-6f;
++
++		if (dt > 0.0005f && dt < 0.2f) {
++			Quatf dq = _q_d.inversed() * q_d;
++			dq.canonicalize();
++			const Vector3f theta = AxisAnglef(dq);   // rotation vector, desired body frame
++			const Vector3f omega_raw = theta / dt;
++			const Vector3f omega_filt = _omega_d_filter.update(omega_raw, dt);
++
++			const Vector3f omega_dot_raw = (omega_filt - _omega_d_prev_filt) / dt;
++			_omega_d_prev_filt = omega_filt;
++			const Vector3f omega_dot_filt = _omega_d_dot_filter.update(omega_dot_raw, dt);
++
++			const int mode = _common.ff_mode.get();
++			_omega_d = (mode >= 1) ? omega_filt : Vector3f{};
++			_omega_d_dot = (mode >= 2) ? omega_dot_filt : Vector3f{};
++
++		} else if (dt >= 0.2f) {
++			// gap in the setpoint stream: restart the differentiator
++			_omega_d.setZero();
++			_omega_d_dot.setZero();
++			_omega_d_prev_filt.setZero();
++			_omega_d_filter.reset(Vector3f{});
++			_omega_d_dot_filter.reset(Vector3f{});
++		}
++	}
++
++	_q_d_prev = _q_d;
++	_q_d = q_d;
++	_thrust_body = Vector3f(sp.thrust_body);
++	_sp_prev_timestamp = _sp_timestamp;
++	_sp_timestamp = sp.timestamp;
++	_have_setpoint = true;
++}
++
++void QuatAttitudeModuleBase::publishTorqueThrust(const Vector3f &torque_norm, const Vector3f &thrust_body,
++		const hrt_abstime &timestamp_sample)
++{
++	vehicle_torque_setpoint_s torque{};
++	vehicle_thrust_setpoint_s thrust{};
++
++	for (int i = 0; i < 3; i++) {
++		torque.xyz[i] = PX4_ISFINITE(torque_norm(i)) ? math::constrain(torque_norm(i), -1.f, 1.f) : 0.f;
++		thrust.xyz[i] = PX4_ISFINITE(thrust_body(i)) ? math::constrain(thrust_body(i), -1.f, 1.f) : 0.f;
++	}
++
++	torque.timestamp_sample = timestamp_sample;
++	thrust.timestamp_sample = timestamp_sample;
++	torque.timestamp = hrt_absolute_time();
++	thrust.timestamp = torque.timestamp;
++	_vehicle_thrust_setpoint_pub.publish(thrust);
++	_vehicle_torque_setpoint_pub.publish(torque);
++}
++
++void QuatAttitudeModuleBase::Run()
++{
++	if (_parameter_update_sub.updated()) {
++		parameter_update_s pupdate;
++		_parameter_update_sub.copy(&pupdate);
++		updateParams();
++		parametersUpdated();
++	}
++
++	vehicle_angular_velocity_s angular_velocity;
++
++	if (!_vehicle_angular_velocity_sub.update(&angular_velocity)) {
++		return;
++	}
++
++	perf_begin(_loop_perf);
++
++	const hrt_abstime now = angular_velocity.timestamp_sample;
++	const float dt = math::constrain((now - _last_run) * 1e-6f, 0.000125f, 0.02f);
++	_last_run = now;
++
++	// state
++	vehicle_attitude_s att;
++
++	if (_vehicle_attitude_sub.update(&att)) {
++		_q = Quatf(att.q);
++		_have_attitude = true;
++	}
++
++	const Vector3f omega(angular_velocity.xyz);
++
++	// reference
++	vehicle_attitude_setpoint_s sp;
++
++	if (_vehicle_attitude_setpoint_sub.update(&sp)) {
++		updateReference(sp);
++	}
++
++	// mode
++	_vehicle_control_mode_sub.update(&_vehicle_control_mode);
++
++	if (_vehicle_status_sub.updated()) {
++		vehicle_status_s status;
++
++		if (_vehicle_status_sub.copy(&status)) {
++			_rotary_wing = (status.vehicle_type == vehicle_status_s::VEHICLE_TYPE_ROTARY_WING) && !status.is_vtol;
++		}
++	}
++
++	const bool selected = (_common.sel.get() == _controller_id);
++	const bool setpoint_fresh = _have_setpoint && (now - _sp_timestamp) < 500_ms;
++	const bool run = selected && _rotary_wing && _have_attitude && setpoint_fresh
++			 && _vehicle_control_mode.flag_control_attitude_enabled
++			 && _vehicle_control_mode.flag_control_rates_enabled;
++
++	if (!selected) {
++		perf_end(_loop_perf);
++		return;
++	}
++
++	quat_att_control_status_s st{};
++	st.controller = _controller_id;
++	st.dt = dt;
++	st.ff_mode = (uint8_t)_common.ff_mode.get();
++	_omega_d.copyTo(st.omega_d);
++	_omega_d_dot.copyTo(st.omega_d_dot);
++
++	if (run) {
++		const Vector3f tau_nm = computeTorqueNm(_q, omega, _q_d, _omega_d, _omega_d_dot, st);
++
++		// N m -> normalized through the measured allocator mapping
++		Vector3f tau_norm(tau_nm(0) / _common.trq_r.get(), tau_nm(1) / _common.trq_p.get(),
++				  tau_nm(2) / _common.trq_y.get());
++
++		tau_nm.copyTo(st.torque_nm);
++		tau_norm.copyTo(st.torque_norm);
++		st.active = true;
++		publishTorqueThrust(tau_norm, _thrust_body, now);
++
++	} else {
++		st.active = false;
++	}
++
++	st.timestamp_sample = now;
++	st.timestamp = hrt_absolute_time();
++	_status_pub.publish(st);
++
++	perf_end(_loop_perf);
++}
+diff --git a/src/lib/quat_attitude_control/QuatAttitudeModuleBase.hpp b/src/lib/quat_attitude_control/QuatAttitudeModuleBase.hpp
+new file mode 100644
+index 0000000000..c2dd3dce5f
+--- /dev/null
++++ b/src/lib/quat_attitude_control/QuatAttitudeModuleBase.hpp
+@@ -0,0 +1,168 @@
++/****************************************************************************
++ *
++ *   Copyright (c) 2026 Gerardo Flores. All rights reserved.
++ *
++ * Redistribution and use in source and binary forms, with or without
++ * modification, are permitted provided that the following conditions
++ * are met:
++ *
++ * 1. Redistributions of source code must retain the above copyright
++ *    notice, this list of conditions and the following disclaimer.
++ * 2. Redistributions in binary form must reproduce the above copyright
++ *    notice, this list of conditions and the following disclaimer in
++ *    the documentation and/or other materials provided with the
++ *    distribution.
++ * 3. Neither the name PX4 nor the names of its contributors may be
++ *    used to endorse or promote products derived from this software
++ *    without specific prior written permission.
++ *
++ * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
++ * "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
++ * LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS
++ * FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE
++ * COPYRIGHT OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT,
++ * INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING,
++ * BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS
++ * OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED
++ * AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT
++ * LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN
++ * ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
++ * POSSIBILITY OF SUCH DAMAGE.
++ *
++ ****************************************************************************/
++
++/**
++ * @file QuatAttitudeModuleBase.hpp
++ *
++ * Common PX4 wrapper for the quaternion attitude controllers that replace the
++ * mc_att_control + mc_rate_control cascade (selected with MC_ATT_CTRL_SEL).
++ *
++ * The wrapper owns everything that is *not* the control law:
++ *  - subscriptions: vehicle_attitude, vehicle_angular_velocity (callback),
++ *    vehicle_attitude_setpoint, vehicle_control_mode, vehicle_status
++ *  - the reference generator: Omega_d and dOmega_d/dt from the attitude
++ *    setpoint stream by filtered differentiation (MC_QA_FF_MODE, MC_QA_WD_CUT,
++ *    MC_QA_WDD_CUT).  This is the only stateful part and it belongs to the
++ *    reference, not to the law.
++ *  - conversion of the physical torque [N m] to the normalized
++ *    vehicle_torque_setpoint through the measured allocator mapping
++ *    (MC_QA_TRQ_R/P/Y, N m per unit normalized torque)
++ *  - thrust pass-through (vehicle_attitude_setpoint.thrust_body ->
++ *    vehicle_thrust_setpoint) and the quat_att_control_status log topic.
++ *
++ * Derived modules implement computeTorqueNm() with their core header.
++ */
++
++#pragma once
++
++#include <lib/mathlib/math/filter/AlphaFilter.hpp>
++#include <lib/matrix/matrix/math.hpp>
++#include <lib/perf/perf_counter.h>
++#include <px4_platform_common/defines.h>
++#include <px4_platform_common/module_params.h>
++#include <px4_platform_common/px4_work_queue/WorkItem.hpp>
++#include <uORB/Publication.hpp>
++#include <uORB/Subscription.hpp>
++#include <uORB/SubscriptionInterval.hpp>
++#include <uORB/SubscriptionCallback.hpp>
++#include <uORB/topics/parameter_update.h>
++#include <uORB/topics/quat_att_control_status.h>
++#include <uORB/topics/vehicle_angular_velocity.h>
++#include <uORB/topics/vehicle_attitude.h>
++#include <uORB/topics/vehicle_attitude_setpoint.h>
++#include <uORB/topics/vehicle_control_mode.h>
++#include <uORB/topics/vehicle_status.h>
++#include <uORB/topics/vehicle_thrust_setpoint.h>
++#include <uORB/topics/vehicle_torque_setpoint.h>
++
++using namespace time_literals;
++
++class QuatAttitudeModuleBase : public ModuleParams, public px4::WorkItem
++{
++public:
++	QuatAttitudeModuleBase(const char *name, uint8_t controller_id);
++	~QuatAttitudeModuleBase() override;
++
++	bool init();
++
++protected:
++	/**
++	 * Control law.  All inputs in SPEC conventions: scalar-first unit quaternions,
++	 * body rates [rad/s], Omega_d and dOmega_d in the desired body frame.
++	 * Must fill status.q_e, omega_tilde, torque_unsat_nm, saturated (+ lyapunov /
++	 * sliding where applicable) and return the saturated torque in N m.
++	 */
++	virtual matrix::Vector3f computeTorqueNm(const matrix::Quatf &q, const matrix::Vector3f &omega,
++			const matrix::Quatf &q_d, const matrix::Vector3f &omega_d, const matrix::Vector3f &omega_d_dot,
++			quat_att_control_status_s &status) = 0;
++
++	/** called after a parameter update; derived classes refresh their gains */
++	virtual void updateControllerParams() = 0;
++
++	/** body inertia (MC_QA_JXX/JYY/JZZ) */
++	matrix::SquareMatrix<float, 3> _J;
++
++	void Run() override;
++
++private:
++	void parametersUpdated();
++	void updateReference(const vehicle_attitude_setpoint_s &sp);
++	void publishTorqueThrust(const matrix::Vector3f &torque_norm, const matrix::Vector3f &thrust_body,
++				 const hrt_abstime &timestamp_sample);
++
++	const uint8_t _controller_id;
++
++	uORB::SubscriptionCallbackWorkItem _vehicle_angular_velocity_sub{this, ORB_ID(vehicle_angular_velocity)};
++	uORB::Subscription _vehicle_attitude_sub{ORB_ID(vehicle_attitude)};
++	uORB::Subscription _vehicle_attitude_setpoint_sub{ORB_ID(vehicle_attitude_setpoint)};
++	uORB::Subscription _vehicle_control_mode_sub{ORB_ID(vehicle_control_mode)};
++	uORB::Subscription _vehicle_status_sub{ORB_ID(vehicle_status)};
++	uORB::SubscriptionInterval _parameter_update_sub{ORB_ID(parameter_update), 1_s};
++
++	uORB::Publication<vehicle_torque_setpoint_s> _vehicle_torque_setpoint_pub{ORB_ID(vehicle_torque_setpoint)};
++	uORB::Publication<vehicle_thrust_setpoint_s> _vehicle_thrust_setpoint_pub{ORB_ID(vehicle_thrust_setpoint)};
++	uORB::Publication<quat_att_control_status_s> _status_pub{ORB_ID(quat_att_control_status)};
++
++	vehicle_control_mode_s _vehicle_control_mode{};
++	bool _rotary_wing{true};
++
++	// latest attitude estimate
++	matrix::Quatf _q{};
++	bool _have_attitude{false};
++
++	// reference (desired attitude, desired body rate and acceleration, thrust)
++	matrix::Quatf _q_d{};
++	matrix::Vector3f _thrust_body{};
++	hrt_abstime _sp_timestamp{0};
++	hrt_abstime _sp_prev_timestamp{0};
++	matrix::Quatf _q_d_prev{};
++	bool _have_setpoint{false};
++	matrix::Vector3f _omega_d{};
++	matrix::Vector3f _omega_d_dot{};
++	matrix::Vector3f _omega_d_prev_filt{};
++	AlphaFilter<matrix::Vector3f> _omega_d_filter;
++	AlphaFilter<matrix::Vector3f> _omega_d_dot_filter;
++
++	hrt_abstime _last_run{0};
++	perf_counter_t _loop_perf;
++
++	// Common parameters: a child ModuleParams so that derived modules can use
++	// DEFINE_PARAMETERS for their own gains.
++	class CommonParams : public ModuleParams
++	{
++	public:
++		explicit CommonParams(ModuleParams *parent) : ModuleParams(parent) {}
++		DEFINE_PARAMETERS(
++			(ParamInt<px4::params::MC_ATT_CTRL_SEL>) sel,
++			(ParamFloat<px4::params::MC_QA_JXX>) jxx,
++			(ParamFloat<px4::params::MC_QA_JYY>) jyy,
++			(ParamFloat<px4::params::MC_QA_JZZ>) jzz,
++			(ParamFloat<px4::params::MC_QA_TRQ_R>) trq_r,
++			(ParamFloat<px4::params::MC_QA_TRQ_P>) trq_p,
++			(ParamFloat<px4::params::MC_QA_TRQ_Y>) trq_y,
++			(ParamInt<px4::params::MC_QA_FF_MODE>) ff_mode,
++			(ParamFloat<px4::params::MC_QA_WD_CUT>) wd_cut,
++			(ParamFloat<px4::params::MC_QA_WDD_CUT>) wdd_cut
++		)
++	} _common{this};
++};
+diff --git a/src/lib/quat_attitude_control/QuatFTSMCAttitudeControl.hpp b/src/lib/quat_attitude_control/QuatFTSMCAttitudeControl.hpp
+new file mode 100644
+index 0000000000..e5159469da
+--- /dev/null
++++ b/src/lib/quat_attitude_control/QuatFTSMCAttitudeControl.hpp
+@@ -0,0 +1,112 @@
++/****************************************************************************
++ * Quaternion fixed-time sliding-mode baseline, raw version
++ * (reference/controller_qftsmc_raw.py::ctrl_reg_qftsmc).
++ *
++ *   S   = Omega~ + a1 sig(qe)^p + a2 sig(qe)^q
++ *   D   = diag(a1 p |qe|^(p-1) + a2 q |qe|^(q-1))
++ *   tau = Omega x J Omega - upsilon S/|S| - 1/2 J D (q0e I + [qe]x) Omega~
++ *         - b1 sig(S)^p1 - b2 sig(S)^q1
++ *
++ * Deliberately *raw*: no boundary layer, no regularisation of |qe|^(p-1)
++ * (singular at qe_i = 0, p < 1) -- the Python baseline is identical and the
++ * SPEC asks for it to be kept as is.  A boundary-layer variant is provided as
++ * an option (phi > 0 replaces S/|S| by S/max(|S|, phi)); it is an *extra* row
++ * in the tables, never a replacement.  Regulation in the Python baseline
++ * (Q_e = Q, Omega~ = Omega); the tracking scenario substitutes the error
++ * coordinates (20), (25).  Static, no state.
++ ****************************************************************************/
++#pragma once
++
++#include "QuatLipschitzAttitudeControl.hpp"
++
++namespace quat_ctrl
++{
++
++template<typename T>
++struct FTSMCGains {
++	T alpha1{4.0};
++	T alpha2{1.5};
++	T p{0.6};
++	T q{1.4};
++	T beta1{8.0};
++	T beta2{4.0};
++	T p1{0.5};
++	T q1{1.5};
++	T upsilon{8.0};
++	T phi{0.0};     /* boundary layer; 0 = raw sign */
++	T tau_max{1.3};
++};
++
++template<typename T>
++struct FTSMCOutput {
++	Vec3<T> tau;
++	Vec3<T> tau_unsat;
++	bool saturated{false};
++	Vec3<T> S;
++	AttitudeError<T> err;
++};
++
++template<typename T>
++inline T sig_pow(T x, T power)
++{
++	const T a = std::pow(std::fabs(x), power);
++	return x > T(0) ? a : (x < T(0) ? -a : T(0));
++}
++
++template<typename T>
++inline FTSMCOutput<T> ftsmc_control(const Quat<T> &Q, const Vec3<T> &Omega,
++				    const Quat<T> &Qd, const Vec3<T> &Omega_d,
++				    const Mat3<T> &J, const FTSMCGains<T> &g, bool shortest_path = true)
++{
++	FTSMCOutput<T> out;
++	out.err = attitude_error(Q, Qd, Omega, Omega_d, shortest_path);
++	const Vec3<T> qe = vec(out.err.Qe);
++	const T q0e = out.err.Qe(0);
++	const Vec3<T> &Ot = out.err.omega_tilde;
++
++	Vec3<T> S, dvec;
++
++	for (int i = 0; i < 3; i++) {
++		S(i) = Ot(i) + g.alpha1 * sig_pow(qe(i), g.p) + g.alpha2 * sig_pow(qe(i), g.q);
++		const T a = std::fabs(qe(i));
++		dvec(i) = g.alpha1 * g.p * std::pow(a, g.p - T(1)) + g.alpha2 * g.q * std::pow(a, g.q - T(1));
++	}
++
++	out.S = S;
++	Mat3<T> I3;
++	I3.setIdentity();
++	const Vec3<T> kin = (I3 * q0e + hat(qe)) * Ot;
++	const Vec3<T> Dkin(dvec(0) * kin(0), dvec(1) * kin(1), dvec(2) * kin(2));
++
++	const T Sn = S.norm();
++	Vec3<T> sgnS;
++	sgnS.setZero();
++
++	if (g.phi > T(0)) {
++		if (Sn > T(0)) { sgnS = S / std::fmax(Sn, g.phi); }
++
++	} else if (Sn > T(0)) {
++		sgnS = S / Sn;
++	}
++
++	Vec3<T> reach;
++
++	for (int i = 0; i < 3; i++) {
++		reach(i) = g.beta1 * sig_pow(S(i), g.p1) + g.beta2 * sig_pow(S(i), g.q1);
++	}
++
++	out.tau_unsat = Omega.cross(J * Omega) - sgnS * g.upsilon - (J * Dkin) * T(0.5) - reach;
++	out.tau = out.tau_unsat;
++
++	if (g.tau_max > T(0)) {
++		for (int i = 0; i < 3; i++) {
++			if (out.tau(i) > g.tau_max) { out.tau(i) = g.tau_max; out.saturated = true; }
++
++			if (out.tau(i) < -g.tau_max) { out.tau(i) = -g.tau_max; out.saturated = true; }
++		}
++	}
++
++	return out;
++}
++
++} // namespace quat_ctrl
+diff --git a/src/lib/quat_attitude_control/QuatLipschitzAttitudeControl.hpp b/src/lib/quat_attitude_control/QuatLipschitzAttitudeControl.hpp
+new file mode 100644
+index 0000000000..50fb1a0845
+--- /dev/null
++++ b/src/lib/quat_attitude_control/QuatLipschitzAttitudeControl.hpp
+@@ -0,0 +1,166 @@
++/****************************************************************************
++ * Lipschitz quaternion attitude controller (Flores & Torres, Eqs. (38)/(43)).
++ *
++ * Static full-state feedback: no observer, no integrator, no switching, no
++ * memory between samples.  Header-only, templated on the scalar type so the
++ * same code is unit-tested in float and double against
++ * reference/reference/law_check.csv and compiled into the PX4 module
++ * mc_quat_lipschitz_att.  Depends only on the PX4 matrix library.
++ *
++ * Conventions (SPEC Sec. 1): unit quaternions scalar-first (Hamilton),
++ * Q = (q0, q), body-to-reference; Omega body rates [rad/s]; torques [N m].
++ ****************************************************************************/
++#pragma once
++
++#include <matrix/math.hpp>
++#include <cmath>
++
++namespace quat_ctrl
++{
++
++template<typename T> using Vec3 = matrix::Vector3<T>;
++template<typename T> using Mat3 = matrix::SquareMatrix<T, 3>;
++template<typename T> using Quat = matrix::Quaternion<T>;
++
++/* Hat map [v]x */
++template<typename T>
++inline Mat3<T> hat(const Vec3<T> &v)
++{
++	Mat3<T> m;
++	m.setZero();
++	m(0, 1) = -v(2); m(0, 2) =  v(1);
++	m(1, 0) =  v(2); m(1, 2) = -v(0);
++	m(2, 0) = -v(1); m(2, 1) =  v(0);
++	return m;
++}
++
++/* Quaternion product (1): Q * P = (q0 p0 - q.p, q0 p + p0 q + q x p) */
++template<typename T>
++inline Quat<T> qprod(const Quat<T> &a, const Quat<T> &b)
++{
++	const Vec3<T> av(a(1), a(2), a(3)), bv(b(1), b(2), b(3));
++	const Vec3<T> v = av * b(0) + bv * a(0) + av.cross(bv);
++	return Quat<T>(a(0) * b(0) - av.dot(bv), v(0), v(1), v(2));
++}
++
++/* Inverse of a unit quaternion */
++template<typename T>
++inline Quat<T> qinv(const Quat<T> &q)
++{
++	return Quat<T>(q(0), -q(1), -q(2), -q(3));
++}
++
++/* Rotation matrix (6): R(Q) = I + 2 q0 [q]x + 2 [q]x^2 */
++template<typename T>
++inline Mat3<T> rotation(const Quat<T> &Q)
++{
++	const Vec3<T> q(Q(1), Q(2), Q(3));
++	const Mat3<T> qx = hat(q);
++	Mat3<T> R;
++	R.setIdentity();
++	return R + qx * (T(2) * Q(0)) + (qx * qx) * T(2);
++}
++
++template<typename T>
++inline Vec3<T> vec(const Quat<T> &Q) { return Vec3<T>(Q(1), Q(2), Q(3)); }
++
++/* Error coordinates (20), (25) */
++template<typename T>
++struct AttitudeError {
++	Quat<T> Qe;          /* Q_d^{-1} * Q, normalised */
++	Mat3<T> Re;          /* R(Q_e) */
++	Vec3<T> omega_tilde; /* Omega - Re^T Omega_d */
++	Vec3<T> omega_d_b;   /* Re^T Omega_d (desired rate seen in the body frame) */
++};
++
++/*
++ * shortest_path = true flips Q_e so that q0e >= 0 (SPEC Sec. 1, the theorem's
++ * hemisphere).  The open-loop law_check.csv was generated without the flip, so
++ * the unit test passes false; the flight module passes true.
++ */
++template<typename T>
++inline AttitudeError<T> attitude_error(const Quat<T> &Q, const Quat<T> &Qd,
++				       const Vec3<T> &Omega, const Vec3<T> &Omega_d,
++				       bool shortest_path = true)
++{
++	AttitudeError<T> e;
++	e.Qe = qprod(qinv(Qd), Q);
++	e.Qe.normalize();
++
++	if (shortest_path && e.Qe(0) < T(0)) {
++		e.Qe = -e.Qe;
++	}
++
++	e.Re = rotation(e.Qe);
++	e.omega_d_b = e.Re.transpose() * Omega_d;
++	e.omega_tilde = Omega - e.omega_d_b;
++	return e;
++}
++
++template<typename T>
++struct LipschitzGains {
++	T k1{0.05};   /* nonlinear coupling   k1 diag(|Omega~|) qe */
++	T kappa{0.3}; /* vanishing damping    kappa Omega~ sqrt(1-q0e) */
++	T k3{2.0};    /* restoring            k3 qe */
++	T k4{0.35};   /* linear damping       k4 Omega~ */
++	T tau_max{1.3}; /* component-wise saturation [N m]; <= 0 disables */
++	T b{0.05};    /* Lyapunov cross term, only used for V (46) */
++};
++
++template<typename T>
++struct LipschitzOutput {
++	Vec3<T> tau;        /* control torque [N m], after saturation */
++	Vec3<T> tau_unsat;  /* before saturation */
++	bool saturated{false};
++	AttitudeError<T> err;
++	T V{0};             /* Lyapunov function (46) */
++};
++
++/*
++ * Tracking law (43).  Regulation (38) is obtained with Qd = (1,0,0,0),
++ * Omega_d = dOmega_d = 0 (then Q_e = Q, Omega~ = Omega and the feedforward
++ * terms vanish identically).
++ */
++template<typename T>
++inline LipschitzOutput<T> lipschitz_control(const Quat<T> &Q, const Vec3<T> &Omega,
++		const Quat<T> &Qd, const Vec3<T> &Omega_d, const Vec3<T> &dOmega_d,
++		const Mat3<T> &J, const LipschitzGains<T> &g, bool shortest_path = true)
++{
++	LipschitzOutput<T> out;
++	out.err = attitude_error(Q, Qd, Omega, Omega_d, shortest_path);
++	const AttitudeError<T> &e = out.err;
++	const Vec3<T> qe = vec(e.Qe);
++	const T q0e = e.Qe(0);
++	const Vec3<T> &Ot = e.omega_tilde;
++	const Vec3<T> JO = J * Omega;
++
++	const Vec3<T> abs_Ot(std::fabs(Ot(0)), std::fabs(Ot(1)), std::fabs(Ot(2)));
++	const Vec3<T> coupling(abs_Ot(0) * qe(0), abs_Ot(1) * qe(1), abs_Ot(2) * qe(2)); /* diag(|Omega~|) qe */
++	const T root = std::sqrt(std::fmax(T(1) - q0e, T(0)));
++
++	out.tau_unsat = Omega.cross(JO)                          /* gyroscopic */
++			- J * (hat(Omega) * e.omega_d_b)          /* - J [Omega]x Re^T Omega_d */
++			+ J * (e.Re.transpose() * dOmega_d)        /* + J Re^T dOmega_d */
++			- coupling * g.k1                          /* nonlinear coupling */
++			- Ot * (g.kappa * root)                    /* vanishing damping */
++			- qe * g.k3                                /* restoring */
++			- Ot * g.k4;                               /* linear damping */
++
++	out.tau = out.tau_unsat;
++	out.saturated = false;
++
++	if (g.tau_max > T(0)) {
++		for (int i = 0; i < 3; i++) {
++			if (out.tau(i) > g.tau_max) { out.tau(i) = g.tau_max; out.saturated = true; }
++
++			if (out.tau(i) < -g.tau_max) { out.tau(i) = -g.tau_max; out.saturated = true; }
++		}
++	}
++
++	/* V = 2 k3 (1 - q0e) + 1/2 Omega~^T J Omega~ + b qe^T J Omega~   (46) */
++	const Vec3<T> JOt = J * Ot;
++	out.V = T(2) * g.k3 * (T(1) - q0e) + T(0.5) * Ot.dot(JOt) + g.b * qe.dot(JOt);
++	return out;
++}
++
++} // namespace quat_ctrl
+diff --git a/src/lib/quat_attitude_control/QuatPDAttitudeControl.hpp b/src/lib/quat_attitude_control/QuatPDAttitudeControl.hpp
+new file mode 100644
+index 0000000000..0a39645ac4
+--- /dev/null
++++ b/src/lib/quat_attitude_control/QuatPDAttitudeControl.hpp
+@@ -0,0 +1,66 @@
++/****************************************************************************
++ * Quaternion/geometric PD baseline (reference/controller_pd.py::ctrl_pd).
++ *
++ *   e_R = 1/2 vee(R_d^T R - R^T R_d),   e_O = Omega - R^T R_d Omega_d
++ *   tau = -Kq e_R - Kw e_O + Omega x J Omega
++ *
++ * The Python baseline is regulation-only (R_d = I, Omega_d = 0).  For the
++ * tracking scenario the same formulas are evaluated with R_d = R(Q_d) and
++ * Omega_d from the setpoint, which is the standard geometric PD; no
++ * feedforward of dOmega_d is added (the baseline has none).  Static, no state.
++ ****************************************************************************/
++#pragma once
++
++#include "QuatLipschitzAttitudeControl.hpp"
++
++namespace quat_ctrl
++{
++
++template<typename T>
++struct PDGains {
++	T Kq{1.0};
++	T Kw{0.2};
++	T tau_max{1.3};
++};
++
++template<typename T>
++struct PDOutput {
++	Vec3<T> tau;
++	Vec3<T> tau_unsat;
++	bool saturated{false};
++	Vec3<T> e_R;
++	Vec3<T> e_O;
++};
++
++template<typename T>
++inline Vec3<T> vee(const Mat3<T> &S)
++{
++	return Vec3<T>(S(2, 1), S(0, 2), S(1, 0));
++}
++
++template<typename T>
++inline PDOutput<T> pd_control(const Quat<T> &Q, const Vec3<T> &Omega,
++			      const Quat<T> &Qd, const Vec3<T> &Omega_d,
++			      const Mat3<T> &J, const PDGains<T> &g)
++{
++	PDOutput<T> out;
++	const Mat3<T> R = rotation(Q);
++	const Mat3<T> Rd = rotation(Qd);
++	const Mat3<T> RdTR = Rd.transpose() * R;
++	out.e_R = vee<T>((RdTR - RdTR.transpose()) * T(0.5));
++	out.e_O = Omega - RdTR.transpose() * Omega_d;
++	out.tau_unsat = out.e_R * (-g.Kq) - out.e_O * g.Kw + Omega.cross(J * Omega);
++	out.tau = out.tau_unsat;
++
++	if (g.tau_max > T(0)) {
++		for (int i = 0; i < 3; i++) {
++			if (out.tau(i) > g.tau_max) { out.tau(i) = g.tau_max; out.saturated = true; }
++
++			if (out.tau(i) < -g.tau_max) { out.tau(i) = -g.tau_max; out.saturated = true; }
++		}
++	}
++
++	return out;
++}
++
++} // namespace quat_ctrl
+diff --git a/src/modules/logger/logged_topics.cpp b/src/modules/logger/logged_topics.cpp
+index bdca16eae3..fa406d13bf 100644
+--- a/src/modules/logger/logged_topics.cpp
++++ b/src/modules/logger/logged_topics.cpp
+@@ -215,6 +215,7 @@ void LoggedTopics::add_default_topics()
+ 	add_topic("actuator_servos", 100);
+ 	add_topic_multi("vehicle_thrust_setpoint", 20, 2);
+ 	add_topic_multi("vehicle_torque_setpoint", 20, 2);
++	add_optional_topic("quat_att_control_status");
+ 
+ 	// SYS_HITL: default ground truth logging for simulation
+ 	int32_t sys_hitl = 0;
+@@ -284,6 +285,7 @@ void LoggedTopics::add_high_rate_topics()
+ 	add_topic("actuator_servos");
+ 	add_topic_multi("vehicle_thrust_setpoint", 0, 2);
+ 	add_topic_multi("vehicle_torque_setpoint", 0, 2);
++	add_optional_topic("quat_att_control_status");
+ }
+ 
+ void LoggedTopics::add_debug_topics()
+diff --git a/src/modules/mc_att_control/mc_att_control_params.c b/src/modules/mc_att_control/mc_att_control_params.c
+index a503900cff..75b0057ee1 100644
+--- a/src/modules/mc_att_control/mc_att_control_params.c
++++ b/src/modules/mc_att_control/mc_att_control_params.c
+@@ -158,3 +158,21 @@ PARAM_DEFINE_FLOAT(MC_YAWRATE_MAX, 200.0f);
+  * @group Multicopter Position Control
+  */
+ PARAM_DEFINE_FLOAT(MC_MAN_TILT_TAU, 0.0f);
++
++/**
++ * Attitude controller selection
++ *
++ * Selects which module closes the attitude loop and publishes vehicle_torque_setpoint.
++ * With a value other than 0 the native mc_att_control + mc_rate_control cascade stands
++ * down (mc_rate_control stops publishing torque/thrust) and the selected
++ * mc_quat_*_att module publishes instead. mc_rate_control resumes automatically if the
++ * selected module stops publishing for more than 300 ms (watchdog) or when attitude
++ * control is not enabled (e.g. acro), so failsafe and landing paths keep working.
++ *
++ * @value 0 PX4 native (mc_att_control + mc_rate_control)
++ * @value 1 Lipschitz quaternion feedback (mc_quat_lipschitz_att)
++ * @value 2 Quaternion/geometric PD (mc_quat_pd_att)
++ * @value 3 Quaternion fixed-time SMC (mc_quat_ftsmc_att)
++ * @group Multicopter Attitude Control
++ */
++PARAM_DEFINE_INT32(MC_ATT_CTRL_SEL, 0);
+diff --git a/src/modules/mc_quat_ftsmc_att/CMakeLists.txt b/src/modules/mc_quat_ftsmc_att/CMakeLists.txt
+new file mode 100644
+index 0000000000..3d9a63d5d2
+--- /dev/null
++++ b/src/modules/mc_quat_ftsmc_att/CMakeLists.txt
+@@ -0,0 +1,46 @@
++############################################################################
++#
++#   Copyright (c) 2026 Gerardo Flores. All rights reserved.
++#
++# Redistribution and use in source and binary forms, with or without
++# modification, are permitted provided that the following conditions
++# are met:
++#
++# 1. Redistributions of source code must retain the above copyright
++#    notice, this list of conditions and the following disclaimer.
++# 2. Redistributions in binary form must reproduce the above copyright
++#    notice, this list of conditions and the following disclaimer in
++#    the documentation and/or other materials provided with the
++#    distribution.
++# 3. Neither the name PX4 nor the names of its contributors may be
++#    used to endorse or promote products derived from this software
++#    without specific prior written permission.
++#
++# THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
++# "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
++# LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS
++# FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE
++# COPYRIGHT OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT,
++# INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING,
++# BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS
++# OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED
++# AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT
++# LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN
++# ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
++# POSSIBILITY OF SUCH DAMAGE.
++#
++############################################################################
++
++px4_add_module(
++	MODULE modules__mc_quat_ftsmc_att
++	MAIN mc_quat_ftsmc_att
++	COMPILE_FLAGS
++		${MAX_CUSTOM_OPT_LEVEL}
++	SRCS
++		MulticopterQuatFTSMCAtt.cpp
++		MulticopterQuatFTSMCAtt.hpp
++	DEPENDS
++		mathlib
++		px4_work_queue
++		QuatAttitudeControl
++	)
+diff --git a/src/modules/mc_quat_ftsmc_att/Kconfig b/src/modules/mc_quat_ftsmc_att/Kconfig
+new file mode 100644
+index 0000000000..33243efabe
+--- /dev/null
++++ b/src/modules/mc_quat_ftsmc_att/Kconfig
+@@ -0,0 +1,8 @@
++menuconfig MODULES_MC_QUAT_FTSMC_ATT
++	bool "mc_quat_ftsmc_att"
++	default n
++	select MODULES_MC_QUAT_LIPSCHITZ_ATT
++	---help---
++		Quaternion fixed-time sliding-mode attitude controller baseline (QFTSMC, raw),
++		selected with MC_ATT_CTRL_SEL = 3. Uses the common MC_QA_* parameters of
++		mc_quat_lipschitz_att.
+diff --git a/src/modules/mc_quat_ftsmc_att/MulticopterQuatFTSMCAtt.cpp b/src/modules/mc_quat_ftsmc_att/MulticopterQuatFTSMCAtt.cpp
+new file mode 100644
+index 0000000000..ffd140bb12
+--- /dev/null
++++ b/src/modules/mc_quat_ftsmc_att/MulticopterQuatFTSMCAtt.cpp
+@@ -0,0 +1,124 @@
++/****************************************************************************
++ *
++ *   Copyright (c) 2026 Gerardo Flores. All rights reserved.
++ *
++ * Redistribution and use in source and binary forms, with or without
++ * modification, are permitted provided that the following conditions
++ * are met:
++ *
++ * 1. Redistributions of source code must retain the above copyright
++ *    notice, this list of conditions and the following disclaimer.
++ * 2. Redistributions in binary form must reproduce the above copyright
++ *    notice, this list of conditions and the following disclaimer in
++ *    the documentation and/or other materials provided with the
++ *    distribution.
++ * 3. Neither the name PX4 nor the names of its contributors may be
++ *    used to endorse or promote products derived from this software
++ *    without specific prior written permission.
++ *
++ * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
++ * "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
++ * LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS
++ * FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE
++ * COPYRIGHT OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT,
++ * INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING,
++ * BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS
++ * OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED
++ * AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT
++ * LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN
++ * ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
++ * POSSIBILITY OF SUCH DAMAGE.
++ *
++ ****************************************************************************/
++
++#include "MulticopterQuatFTSMCAtt.hpp"
++
++using namespace matrix;
++
++MulticopterQuatFTSMCAtt::MulticopterQuatFTSMCAtt() :
++	QuatAttitudeModuleBase(MODULE_NAME, quat_att_control_status_s::CONTROLLER_FTSMC)
++{
++}
++
++void MulticopterQuatFTSMCAtt::updateControllerParams()
++{
++	_gains.alpha1 = _param_a1.get();
++	_gains.alpha2 = _param_a2.get();
++	_gains.p = _param_p.get();
++	_gains.q = _param_q.get();
++	_gains.beta1 = _param_b1.get();
++	_gains.beta2 = _param_b2.get();
++	_gains.p1 = _param_p1.get();
++	_gains.q1 = _param_q1.get();
++	_gains.upsilon = _param_ups.get();
++	_gains.phi = _param_phi.get();
++	_gains.tau_max = _param_tau_max.get();
++}
++
++Vector3f MulticopterQuatFTSMCAtt::computeTorqueNm(const Quatf &q, const Vector3f &omega,
++		const Quatf &q_d, const Vector3f &omega_d, const Vector3f &omega_d_dot,
++		quat_att_control_status_s &status)
++{
++	const auto out = quat_ctrl::ftsmc_control<float>(q, omega, q_d, omega_d, _J, _gains, /*shortest_path=*/true);
++
++	out.err.Qe.copyTo(status.q_e);
++	out.err.omega_tilde.copyTo(status.omega_tilde);
++	out.tau_unsat.copyTo(status.torque_unsat_nm);
++	out.S.copyTo(status.sliding);
++	status.saturated = out.saturated;
++	return out.tau;
++}
++
++int MulticopterQuatFTSMCAtt::task_spawn(int argc, char *argv[])
++{
++	MulticopterQuatFTSMCAtt *instance = new MulticopterQuatFTSMCAtt();
++
++	if (instance) {
++		_object.store(instance);
++		_task_id = task_id_is_work_queue;
++
++		if (instance->init()) {
++			return PX4_OK;
++		}
++
++	} else {
++		PX4_ERR("alloc failed");
++	}
++
++	delete instance;
++	_object.store(nullptr);
++	_task_id = -1;
++
++	return PX4_ERROR;
++}
++
++int MulticopterQuatFTSMCAtt::custom_command(int argc, char *argv[])
++{
++	return print_usage("unknown command");
++}
++
++int MulticopterQuatFTSMCAtt::print_usage(const char *reason)
++{
++	if (reason) {
++		PX4_WARN("%s\n", reason);
++	}
++
++	PRINT_MODULE_DESCRIPTION(
++		R"DESCR_STR(
++### Description
++Quaternion fixed-time sliding-mode attitude controller baseline (raw, no
++boundary layer unless MC_QSM_PHI > 0), replacing the mc_att_control +
++mc_rate_control cascade when MC_ATT_CTRL_SEL is 3.
++)DESCR_STR");
++
++	PRINT_MODULE_USAGE_NAME("mc_quat_ftsmc_att", "controller");
++	PRINT_MODULE_USAGE_COMMAND("start");
++	PRINT_MODULE_USAGE_DEFAULT_COMMANDS();
++
++	return 0;
++}
++
++extern "C" __EXPORT int mc_quat_ftsmc_att_main(int argc, char *argv[])
++{
++	return MulticopterQuatFTSMCAtt::main(argc, argv);
++}
+diff --git a/src/modules/mc_quat_ftsmc_att/MulticopterQuatFTSMCAtt.hpp b/src/modules/mc_quat_ftsmc_att/MulticopterQuatFTSMCAtt.hpp
+new file mode 100644
+index 0000000000..9d492ea008
+--- /dev/null
++++ b/src/modules/mc_quat_ftsmc_att/MulticopterQuatFTSMCAtt.hpp
+@@ -0,0 +1,81 @@
++/****************************************************************************
++ *
++ *   Copyright (c) 2026 Gerardo Flores. All rights reserved.
++ *
++ * Redistribution and use in source and binary forms, with or without
++ * modification, are permitted provided that the following conditions
++ * are met:
++ *
++ * 1. Redistributions of source code must retain the above copyright
++ *    notice, this list of conditions and the following disclaimer.
++ * 2. Redistributions in binary form must reproduce the above copyright
++ *    notice, this list of conditions and the following disclaimer in
++ *    the documentation and/or other materials provided with the
++ *    distribution.
++ * 3. Neither the name PX4 nor the names of its contributors may be
++ *    used to endorse or promote products derived from this software
++ *    without specific prior written permission.
++ *
++ * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
++ * "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
++ * LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS
++ * FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE
++ * COPYRIGHT OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT,
++ * INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING,
++ * BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS
++ * OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED
++ * AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT
++ * LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN
++ * ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
++ * POSSIBILITY OF SUCH DAMAGE.
++ *
++ ****************************************************************************/
++
++/**
++ * @file MulticopterQuatFTSMCAtt.hpp
++ *
++ * Quaternion fixed-time sliding-mode attitude controller baseline (raw). MC_ATT_CTRL_SEL = 3.
++ */
++
++#pragma once
++
++#include <lib/quat_attitude_control/QuatAttitudeModuleBase.hpp>
++#include <lib/quat_attitude_control/QuatFTSMCAttitudeControl.hpp>
++#include <px4_platform_common/module.h>
++
++class MulticopterQuatFTSMCAtt : public ModuleBase<MulticopterQuatFTSMCAtt>, public QuatAttitudeModuleBase
++{
++public:
++	MulticopterQuatFTSMCAtt();
++	~MulticopterQuatFTSMCAtt() override = default;
++
++	static int task_spawn(int argc, char *argv[]);
++	static int custom_command(int argc, char *argv[]);
++	static int print_usage(const char *reason = nullptr);
++
++	bool init() { return QuatAttitudeModuleBase::init(); }
++
++protected:
++	matrix::Vector3f computeTorqueNm(const matrix::Quatf &q, const matrix::Vector3f &omega,
++					 const matrix::Quatf &q_d, const matrix::Vector3f &omega_d, const matrix::Vector3f &omega_d_dot,
++					 quat_att_control_status_s &status) override;
++
++	void updateControllerParams() override;
++
++private:
++	quat_ctrl::FTSMCGains<float> _gains{};
++
++	DEFINE_PARAMETERS(
++		(ParamFloat<px4::params::MC_QSM_A1>) _param_a1,
++		(ParamFloat<px4::params::MC_QSM_A2>) _param_a2,
++		(ParamFloat<px4::params::MC_QSM_P>) _param_p,
++		(ParamFloat<px4::params::MC_QSM_Q>) _param_q,
++		(ParamFloat<px4::params::MC_QSM_B1>) _param_b1,
++		(ParamFloat<px4::params::MC_QSM_B2>) _param_b2,
++		(ParamFloat<px4::params::MC_QSM_P1>) _param_p1,
++		(ParamFloat<px4::params::MC_QSM_Q1>) _param_q1,
++		(ParamFloat<px4::params::MC_QSM_UPS>) _param_ups,
++		(ParamFloat<px4::params::MC_QSM_PHI>) _param_phi,
++		(ParamFloat<px4::params::MC_QSM_TAU_MAX>) _param_tau_max
++	)
++};
+diff --git a/src/modules/mc_quat_ftsmc_att/mc_quat_ftsmc_att_params.c b/src/modules/mc_quat_ftsmc_att/mc_quat_ftsmc_att_params.c
+new file mode 100644
+index 0000000000..dc85d1eb96
+--- /dev/null
++++ b/src/modules/mc_quat_ftsmc_att/mc_quat_ftsmc_att_params.c
+@@ -0,0 +1,160 @@
++/****************************************************************************
++ *
++ *   Copyright (c) 2026 Gerardo Flores. All rights reserved.
++ *
++ * Redistribution and use in source and binary forms, with or without
++ * modification, are permitted provided that the following conditions
++ * are met:
++ *
++ * 1. Redistributions of source code must retain the above copyright
++ *    notice, this list of conditions and the following disclaimer.
++ * 2. Redistributions in binary form must reproduce the above copyright
++ *    notice, this list of conditions and the following disclaimer in
++ *    the documentation and/or other materials provided with the
++ *    distribution.
++ * 3. Neither the name PX4 nor the names of its contributors may be
++ *    used to endorse or promote products derived from this software
++ *    without specific prior written permission.
++ *
++ * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
++ * "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
++ * LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS
++ * FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE
++ * COPYRIGHT OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT,
++ * INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING,
++ * BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS
++ * OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED
++ * AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT
++ * LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN
++ * ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
++ * POSSIBILITY OF SUCH DAMAGE.
++ *
++ ****************************************************************************/
++
++/**
++ * @file mc_quat_ftsmc_att_params.c
++ *
++ * Parameters of the quaternion fixed-time sliding-mode baseline (MC_QSM_*).
++ * Sliding surface S = Omega~ + a1 sig(q_e)^p + a2 sig(q_e)^q,
++ * reaching law -ups S/|S| - b1 sig(S)^p1 - b2 sig(S)^q1.
++ * Defaults are a first x500 scaling of the Python baseline; final tuning in report.md.
++ */
++
++/**
++ * QFTSMC sliding-surface gain alpha1
++ *
++ * @min 0.0
++ * @max 100.0
++ * @decimal 4
++ * @group Quaternion Attitude Control
++ */
++PARAM_DEFINE_FLOAT(MC_QSM_A1, 4.0f);
++
++/**
++ * QFTSMC sliding-surface gain alpha2
++ *
++ * @min 0.0
++ * @max 100.0
++ * @decimal 4
++ * @group Quaternion Attitude Control
++ */
++PARAM_DEFINE_FLOAT(MC_QSM_A2, 1.5f);
++
++/**
++ * QFTSMC sliding-surface exponent p (< 1)
++ *
++ * @min 0.1
++ * @max 1.0
++ * @decimal 3
++ * @group Quaternion Attitude Control
++ */
++PARAM_DEFINE_FLOAT(MC_QSM_P, 0.6f);
++
++/**
++ * QFTSMC sliding-surface exponent q (> 1)
++ *
++ * @min 1.0
++ * @max 3.0
++ * @decimal 3
++ * @group Quaternion Attitude Control
++ */
++PARAM_DEFINE_FLOAT(MC_QSM_Q, 1.4f);
++
++/**
++ * QFTSMC reaching gain beta1
++ *
++ * @unit Nm
++ * @min 0.0
++ * @max 100.0
++ * @decimal 4
++ * @group Quaternion Attitude Control
++ */
++PARAM_DEFINE_FLOAT(MC_QSM_B1, 0.2f);
++
++/**
++ * QFTSMC reaching gain beta2
++ *
++ * @unit Nm
++ * @min 0.0
++ * @max 100.0
++ * @decimal 4
++ * @group Quaternion Attitude Control
++ */
++PARAM_DEFINE_FLOAT(MC_QSM_B2, 0.1f);
++
++/**
++ * QFTSMC reaching exponent p1 (< 1)
++ *
++ * @min 0.1
++ * @max 1.0
++ * @decimal 3
++ * @group Quaternion Attitude Control
++ */
++PARAM_DEFINE_FLOAT(MC_QSM_P1, 0.5f);
++
++/**
++ * QFTSMC reaching exponent q1 (> 1)
++ *
++ * @min 1.0
++ * @max 3.0
++ * @decimal 3
++ * @group Quaternion Attitude Control
++ */
++PARAM_DEFINE_FLOAT(MC_QSM_Q1, 1.5f);
++
++/**
++ * QFTSMC switching gain upsilon
++ *
++ * Amplitude of the discontinuous term -upsilon S/|S| [N m].
++ *
++ * @unit Nm
++ * @min 0.0
++ * @max 100.0
++ * @decimal 4
++ * @group Quaternion Attitude Control
++ */
++PARAM_DEFINE_FLOAT(MC_QSM_UPS, 0.2f);
++
++/**
++ * QFTSMC boundary layer phi
++ *
++ * 0 keeps the raw sign function (the baseline as specified). phi > 0 replaces S/|S| by
++ * S/max(|S|, phi): the boundary-layer variant, reported as an extra row.
++ *
++ * @min 0.0
++ * @max 10.0
++ * @decimal 4
++ * @group Quaternion Attitude Control
++ */
++PARAM_DEFINE_FLOAT(MC_QSM_PHI, 0.0f);
++
++/**
++ * QFTSMC component-wise torque saturation
++ *
++ * @unit Nm
++ * @min 0.0
++ * @max 100.0
++ * @decimal 3
++ * @group Quaternion Attitude Control
++ */
++PARAM_DEFINE_FLOAT(MC_QSM_TAU_MAX, 1.3f);
+diff --git a/src/modules/mc_quat_lipschitz_att/CMakeLists.txt b/src/modules/mc_quat_lipschitz_att/CMakeLists.txt
+new file mode 100644
+index 0000000000..3de0f9f822
+--- /dev/null
++++ b/src/modules/mc_quat_lipschitz_att/CMakeLists.txt
+@@ -0,0 +1,46 @@
++############################################################################
++#
++#   Copyright (c) 2026 Gerardo Flores. All rights reserved.
++#
++# Redistribution and use in source and binary forms, with or without
++# modification, are permitted provided that the following conditions
++# are met:
++#
++# 1. Redistributions of source code must retain the above copyright
++#    notice, this list of conditions and the following disclaimer.
++# 2. Redistributions in binary form must reproduce the above copyright
++#    notice, this list of conditions and the following disclaimer in
++#    the documentation and/or other materials provided with the
++#    distribution.
++# 3. Neither the name PX4 nor the names of its contributors may be
++#    used to endorse or promote products derived from this software
++#    without specific prior written permission.
++#
++# THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
++# "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
++# LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS
++# FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE
++# COPYRIGHT OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT,
++# INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING,
++# BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS
++# OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED
++# AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT
++# LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN
++# ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
++# POSSIBILITY OF SUCH DAMAGE.
++#
++############################################################################
++
++px4_add_module(
++	MODULE modules__mc_quat_lipschitz_att
++	MAIN mc_quat_lipschitz_att
++	COMPILE_FLAGS
++		${MAX_CUSTOM_OPT_LEVEL}
++	SRCS
++		MulticopterQuatLipschitzAtt.cpp
++		MulticopterQuatLipschitzAtt.hpp
++	DEPENDS
++		mathlib
++		px4_work_queue
++		QuatAttitudeControl
++	)
+diff --git a/src/modules/mc_quat_lipschitz_att/Kconfig b/src/modules/mc_quat_lipschitz_att/Kconfig
+new file mode 100644
+index 0000000000..69f7fd846d
+--- /dev/null
++++ b/src/modules/mc_quat_lipschitz_att/Kconfig
+@@ -0,0 +1,7 @@
++menuconfig MODULES_MC_QUAT_LIPSCHITZ_ATT
++	bool "mc_quat_lipschitz_att"
++	default n
++	---help---
++		Lipschitz quaternion attitude controller (Flores & Torres, Eq. (43)) replacing
++		the mc_att_control + mc_rate_control cascade when MC_ATT_CTRL_SEL = 1.
++		Also hosts the common MC_QA_* parameters of the quaternion attitude controllers.
+diff --git a/src/modules/mc_quat_lipschitz_att/MulticopterQuatLipschitzAtt.cpp b/src/modules/mc_quat_lipschitz_att/MulticopterQuatLipschitzAtt.cpp
+new file mode 100644
+index 0000000000..efb40052f0
+--- /dev/null
++++ b/src/modules/mc_quat_lipschitz_att/MulticopterQuatLipschitzAtt.cpp
+@@ -0,0 +1,124 @@
++/****************************************************************************
++ *
++ *   Copyright (c) 2026 Gerardo Flores. All rights reserved.
++ *
++ * Redistribution and use in source and binary forms, with or without
++ * modification, are permitted provided that the following conditions
++ * are met:
++ *
++ * 1. Redistributions of source code must retain the above copyright
++ *    notice, this list of conditions and the following disclaimer.
++ * 2. Redistributions in binary form must reproduce the above copyright
++ *    notice, this list of conditions and the following disclaimer in
++ *    the documentation and/or other materials provided with the
++ *    distribution.
++ * 3. Neither the name PX4 nor the names of its contributors may be
++ *    used to endorse or promote products derived from this software
++ *    without specific prior written permission.
++ *
++ * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
++ * "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
++ * LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS
++ * FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE
++ * COPYRIGHT OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT,
++ * INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING,
++ * BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS
++ * OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED
++ * AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT
++ * LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN
++ * ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
++ * POSSIBILITY OF SUCH DAMAGE.
++ *
++ ****************************************************************************/
++
++#include "MulticopterQuatLipschitzAtt.hpp"
++
++using namespace matrix;
++
++MulticopterQuatLipschitzAtt::MulticopterQuatLipschitzAtt() :
++	QuatAttitudeModuleBase(MODULE_NAME, quat_att_control_status_s::CONTROLLER_LIPSCHITZ)
++{
++}
++
++void MulticopterQuatLipschitzAtt::updateControllerParams()
++{
++	_gains.k1 = _param_k1.get();
++	_gains.k3 = _param_k3.get();
++	_gains.k4 = _param_k4.get();
++	_gains.kappa = _param_kappa.get();
++	_gains.b = _param_b.get();
++	_gains.tau_max = _param_tau_max.get();
++}
++
++Vector3f MulticopterQuatLipschitzAtt::computeTorqueNm(const Quatf &q, const Vector3f &omega,
++		const Quatf &q_d, const Vector3f &omega_d, const Vector3f &omega_d_dot,
++		quat_att_control_status_s &status)
++{
++	const auto out = quat_ctrl::lipschitz_control<float>(q, omega, q_d, omega_d, omega_d_dot, _J, _gains,
++			 /*shortest_path=*/true);
++
++	out.err.Qe.copyTo(status.q_e);
++	out.err.omega_tilde.copyTo(status.omega_tilde);
++	out.tau_unsat.copyTo(status.torque_unsat_nm);
++	status.saturated = out.saturated;
++	status.lyapunov = out.V;
++	return out.tau;
++}
++
++int MulticopterQuatLipschitzAtt::task_spawn(int argc, char *argv[])
++{
++	MulticopterQuatLipschitzAtt *instance = new MulticopterQuatLipschitzAtt();
++
++	if (instance) {
++		_object.store(instance);
++		_task_id = task_id_is_work_queue;
++
++		if (instance->init()) {
++			return PX4_OK;
++		}
++
++	} else {
++		PX4_ERR("alloc failed");
++	}
++
++	delete instance;
++	_object.store(nullptr);
++	_task_id = -1;
++
++	return PX4_ERROR;
++}
++
++int MulticopterQuatLipschitzAtt::custom_command(int argc, char *argv[])
++{
++	return print_usage("unknown command");
++}
++
++int MulticopterQuatLipschitzAtt::print_usage(const char *reason)
++{
++	if (reason) {
++		PX4_WARN("%s\n", reason);
++	}
++
++	PRINT_MODULE_DESCRIPTION(
++		R"DESCR_STR(
++### Description
++Lipschitz quaternion attitude controller (Flores & Torres, Eq. (43)): static
++full-state feedback of the quaternion and rate errors that replaces the
++mc_att_control + mc_rate_control cascade when MC_ATT_CTRL_SEL is 1.
++It subscribes to vehicle_attitude, vehicle_angular_velocity and
++vehicle_attitude_setpoint and publishes vehicle_torque_setpoint and
++vehicle_thrust_setpoint. Torques are computed in N m with the MC_QL_* gains and
++MC_QA_J** inertia and converted to the normalized setpoint with MC_QA_TRQ_*.
++)DESCR_STR");
++
++	PRINT_MODULE_USAGE_NAME("mc_quat_lipschitz_att", "controller");
++	PRINT_MODULE_USAGE_COMMAND("start");
++	PRINT_MODULE_USAGE_DEFAULT_COMMANDS();
++
++	return 0;
++}
++
++extern "C" __EXPORT int mc_quat_lipschitz_att_main(int argc, char *argv[])
++{
++	return MulticopterQuatLipschitzAtt::main(argc, argv);
++}
+diff --git a/src/modules/mc_quat_lipschitz_att/MulticopterQuatLipschitzAtt.hpp b/src/modules/mc_quat_lipschitz_att/MulticopterQuatLipschitzAtt.hpp
+new file mode 100644
+index 0000000000..72900fbc5f
+--- /dev/null
++++ b/src/modules/mc_quat_lipschitz_att/MulticopterQuatLipschitzAtt.hpp
+@@ -0,0 +1,78 @@
++/****************************************************************************
++ *
++ *   Copyright (c) 2026 Gerardo Flores. All rights reserved.
++ *
++ * Redistribution and use in source and binary forms, with or without
++ * modification, are permitted provided that the following conditions
++ * are met:
++ *
++ * 1. Redistributions of source code must retain the above copyright
++ *    notice, this list of conditions and the following disclaimer.
++ * 2. Redistributions in binary form must reproduce the above copyright
++ *    notice, this list of conditions and the following disclaimer in
++ *    the documentation and/or other materials provided with the
++ *    distribution.
++ * 3. Neither the name PX4 nor the names of its contributors may be
++ *    used to endorse or promote products derived from this software
++ *    without specific prior written permission.
++ *
++ * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
++ * "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
++ * LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS
++ * FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE
++ * COPYRIGHT OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT,
++ * INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING,
++ * BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS
++ * OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED
++ * AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT
++ * LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN
++ * ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
++ * POSSIBILITY OF SUCH DAMAGE.
++ *
++ ****************************************************************************/
++
++/**
++ * @file MulticopterQuatLipschitzAtt.hpp
++ *
++ * Lipschitz quaternion attitude controller module (proposed law, Eq. (43)).
++ * Selected with MC_ATT_CTRL_SEL = 1.
++ */
++
++#pragma once
++
++#include <lib/quat_attitude_control/QuatAttitudeModuleBase.hpp>
++#include <lib/quat_attitude_control/QuatLipschitzAttitudeControl.hpp>
++#include <px4_platform_common/module.h>
++
++class MulticopterQuatLipschitzAtt : public ModuleBase<MulticopterQuatLipschitzAtt>, public QuatAttitudeModuleBase
++{
++public:
++	MulticopterQuatLipschitzAtt();
++	~MulticopterQuatLipschitzAtt() override = default;
++
++	/** @see ModuleBase */
++	static int task_spawn(int argc, char *argv[]);
++	static int custom_command(int argc, char *argv[]);
++	static int print_usage(const char *reason = nullptr);
++
++	bool init() { return QuatAttitudeModuleBase::init(); }
++
++protected:
++	matrix::Vector3f computeTorqueNm(const matrix::Quatf &q, const matrix::Vector3f &omega,
++					 const matrix::Quatf &q_d, const matrix::Vector3f &omega_d, const matrix::Vector3f &omega_d_dot,
++					 quat_att_control_status_s &status) override;
++
++	void updateControllerParams() override;
++
++private:
++	quat_ctrl::LipschitzGains<float> _gains{};
++
++	DEFINE_PARAMETERS(
++		(ParamFloat<px4::params::MC_QL_K1>) _param_k1,
++		(ParamFloat<px4::params::MC_QL_K3>) _param_k3,
++		(ParamFloat<px4::params::MC_QL_K4>) _param_k4,
++		(ParamFloat<px4::params::MC_QL_KAPPA>) _param_kappa,
++		(ParamFloat<px4::params::MC_QL_B>) _param_b,
++		(ParamFloat<px4::params::MC_QL_TAU_MAX>) _param_tau_max
++	)
++};
+diff --git a/src/modules/mc_quat_lipschitz_att/mc_quat_lipschitz_att_params.c b/src/modules/mc_quat_lipschitz_att/mc_quat_lipschitz_att_params.c
+new file mode 100644
+index 0000000000..91cc8be7e6
+--- /dev/null
++++ b/src/modules/mc_quat_lipschitz_att/mc_quat_lipschitz_att_params.c
+@@ -0,0 +1,214 @@
++/****************************************************************************
++ *
++ *   Copyright (c) 2026 Gerardo Flores. All rights reserved.
++ *
++ * Redistribution and use in source and binary forms, with or without
++ * modification, are permitted provided that the following conditions
++ * are met:
++ *
++ * 1. Redistributions of source code must retain the above copyright
++ *    notice, this list of conditions and the following disclaimer.
++ * 2. Redistributions in binary form must reproduce the above copyright
++ *    notice, this list of conditions and the following disclaimer in
++ *    the documentation and/or other materials provided with the
++ *    distribution.
++ * 3. Neither the name PX4 nor the names of its contributors may be
++ *    used to endorse or promote products derived from this software
++ *    without specific prior written permission.
++ *
++ * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
++ * "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
++ * LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS
++ * FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE
++ * COPYRIGHT OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT,
++ * INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING,
++ * BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS
++ * OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED
++ * AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT
++ * LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN
++ * ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
++ * POSSIBILITY OF SUCH DAMAGE.
++ *
++ ****************************************************************************/
++
++/**
++ * @file mc_quat_lipschitz_att_params.c
++ *
++ * Parameters of the Lipschitz quaternion attitude controller (MC_QL_*) and the
++ * common parameters of the quaternion attitude controller modules (MC_QA_*).
++ * Defaults: x500 candidate gains of SPEC Sec. 6 and the x500 inertia / allocator
++ * mapping measured in SITL (see report.md).
++ */
++
++/**
++ * Nonlinear coupling gain k1
++ *
++ * Term -k1 diag(|Omega~|) q_e of Eq. (43). Must satisfy the gain conditions (54)-(55).
++ *
++ * @min 0.0
++ * @max 10.0
++ * @decimal 4
++ * @group Quaternion Attitude Control
++ */
++PARAM_DEFINE_FLOAT(MC_QL_K1, 0.05f);
++
++/**
++ * Restoring gain k3
++ *
++ * Term -k3 q_e of Eq. (43) [N m per unit quaternion vector]. Must satisfy (54) and the barrier (59).
++ *
++ * @min 0.0
++ * @max 100.0
++ * @decimal 4
++ * @group Quaternion Attitude Control
++ */
++PARAM_DEFINE_FLOAT(MC_QL_K3, 2.0f);
++
++/**
++ * Linear damping gain k4
++ *
++ * Term -k4 Omega~ of Eq. (43) [N m s/rad]. Must satisfy (55).
++ *
++ * @min 0.0
++ * @max 100.0
++ * @decimal 4
++ * @group Quaternion Attitude Control
++ */
++PARAM_DEFINE_FLOAT(MC_QL_K4, 0.35f);
++
++/**
++ * Vanishing damping gain kappa
++ *
++ * Term -kappa Omega~ sqrt(1 - q0e) of Eq. (43) [N m s/rad].
++ *
++ * @min 0.0
++ * @max 100.0
++ * @decimal 4
++ * @group Quaternion Attitude Control
++ */
++PARAM_DEFINE_FLOAT(MC_QL_KAPPA, 0.3f);
++
++/**
++ * Lyapunov cross-term constant b
++ *
++ * Only used to log V (Eq. 46); it does not enter the control law.
++ *
++ * @min 0.0
++ * @max 10.0
++ * @decimal 4
++ * @group Quaternion Attitude Control
++ */
++PARAM_DEFINE_FLOAT(MC_QL_B, 0.05f);
++
++/**
++ * Component-wise torque saturation tau_max
++ *
++ * Each component of the torque is clipped to [-tau_max, tau_max] N m. 0 disables.
++ *
++ * @unit Nm
++ * @min 0.0
++ * @max 100.0
++ * @decimal 3
++ * @group Quaternion Attitude Control
++ */
++PARAM_DEFINE_FLOAT(MC_QL_TAU_MAX, 1.3f);
++
++/**
++ * Body inertia Jxx
++ *
++ * @unit kg m^2
++ * @min 0.0
++ * @decimal 6
++ * @group Quaternion Attitude Control
++ */
++PARAM_DEFINE_FLOAT(MC_QA_JXX, 0.021667f);
++
++/**
++ * Body inertia Jyy
++ *
++ * @unit kg m^2
++ * @min 0.0
++ * @decimal 6
++ * @group Quaternion Attitude Control
++ */
++PARAM_DEFINE_FLOAT(MC_QA_JYY, 0.021667f);
++
++/**
++ * Body inertia Jzz
++ *
++ * @unit kg m^2
++ * @min 0.0
++ * @decimal 6
++ * @group Quaternion Attitude Control
++ */
++PARAM_DEFINE_FLOAT(MC_QA_JZZ, 0.040f);
++
++/**
++ * Allocator mapping, roll: N m per unit normalized torque
++ *
++ * Physical roll torque produced by vehicle_torque_setpoint.xyz[0] = 1 (linearized at hover),
++ * measured from the control allocator effectiveness and the Gazebo motor model.
++ *
++ * @unit Nm
++ * @min 0.001
++ * @decimal 4
++ * @group Quaternion Attitude Control
++ */
++PARAM_DEFINE_FLOAT(MC_QA_TRQ_R, 3.3538f);
++
++/**
++ * Allocator mapping, pitch: N m per unit normalized torque
++ *
++ * @unit Nm
++ * @min 0.001
++ * @decimal 4
++ * @group Quaternion Attitude Control
++ */
++PARAM_DEFINE_FLOAT(MC_QA_TRQ_P, 5.4176f);
++
++/**
++ * Allocator mapping, yaw: N m per unit normalized torque
++ *
++ * @unit Nm
++ * @min 0.001
++ * @decimal 4
++ * @group Quaternion Attitude Control
++ */
++PARAM_DEFINE_FLOAT(MC_QA_TRQ_Y, 0.6725f);
++
++/**
++ * Feedforward mode of the quaternion attitude controllers
++ *
++ * Omega_d and dOmega_d/dt are obtained by filtered differentiation of the attitude
++ * setpoint stream (vehicle_attitude_setpoint.q_d).
++ *
++ * @value 0 No feedforward (Omega_d = dOmega_d = 0)
++ * @value 1 Omega_d from the setpoint derivative, dOmega_d = 0
++ * @value 2 Omega_d and dOmega_d from the setpoint derivatives
++ * @group Quaternion Attitude Control
++ */
++PARAM_DEFINE_INT32(MC_QA_FF_MODE, 2);
++
++/**
++ * Cutoff of the Omega_d differentiator filter
++ *
++ * First-order low-pass applied to the finite-difference desired body rate.
++ *
++ * @unit Hz
++ * @min 1.0
++ * @max 200.0
++ * @decimal 1
++ * @group Quaternion Attitude Control
++ */
++PARAM_DEFINE_FLOAT(MC_QA_WD_CUT, 20.0f);
++
++/**
++ * Cutoff of the dOmega_d/dt differentiator filter
++ *
++ * @unit Hz
++ * @min 1.0
++ * @max 200.0
++ * @decimal 1
++ * @group Quaternion Attitude Control
++ */
++PARAM_DEFINE_FLOAT(MC_QA_WDD_CUT, 20.0f);
+diff --git a/src/modules/mc_quat_pd_att/CMakeLists.txt b/src/modules/mc_quat_pd_att/CMakeLists.txt
+new file mode 100644
+index 0000000000..561a657acb
+--- /dev/null
++++ b/src/modules/mc_quat_pd_att/CMakeLists.txt
+@@ -0,0 +1,46 @@
++############################################################################
++#
++#   Copyright (c) 2026 Gerardo Flores. All rights reserved.
++#
++# Redistribution and use in source and binary forms, with or without
++# modification, are permitted provided that the following conditions
++# are met:
++#
++# 1. Redistributions of source code must retain the above copyright
++#    notice, this list of conditions and the following disclaimer.
++# 2. Redistributions in binary form must reproduce the above copyright
++#    notice, this list of conditions and the following disclaimer in
++#    the documentation and/or other materials provided with the
++#    distribution.
++# 3. Neither the name PX4 nor the names of its contributors may be
++#    used to endorse or promote products derived from this software
++#    without specific prior written permission.
++#
++# THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
++# "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
++# LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS
++# FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE
++# COPYRIGHT OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT,
++# INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING,
++# BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS
++# OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED
++# AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT
++# LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN
++# ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
++# POSSIBILITY OF SUCH DAMAGE.
++#
++############################################################################
++
++px4_add_module(
++	MODULE modules__mc_quat_pd_att
++	MAIN mc_quat_pd_att
++	COMPILE_FLAGS
++		${MAX_CUSTOM_OPT_LEVEL}
++	SRCS
++		MulticopterQuatPDAtt.cpp
++		MulticopterQuatPDAtt.hpp
++	DEPENDS
++		mathlib
++		px4_work_queue
++		QuatAttitudeControl
++	)
+diff --git a/src/modules/mc_quat_pd_att/Kconfig b/src/modules/mc_quat_pd_att/Kconfig
+new file mode 100644
+index 0000000000..a09912ab9b
+--- /dev/null
++++ b/src/modules/mc_quat_pd_att/Kconfig
+@@ -0,0 +1,7 @@
++menuconfig MODULES_MC_QUAT_PD_ATT
++	bool "mc_quat_pd_att"
++	default n
++	select MODULES_MC_QUAT_LIPSCHITZ_ATT
++	---help---
++		Quaternion/geometric PD attitude controller baseline, selected with
++		MC_ATT_CTRL_SEL = 2. Uses the common MC_QA_* parameters of mc_quat_lipschitz_att.
+diff --git a/src/modules/mc_quat_pd_att/MulticopterQuatPDAtt.cpp b/src/modules/mc_quat_pd_att/MulticopterQuatPDAtt.cpp
+new file mode 100644
+index 0000000000..056f546ae2
+--- /dev/null
++++ b/src/modules/mc_quat_pd_att/MulticopterQuatPDAtt.cpp
+@@ -0,0 +1,117 @@
++/****************************************************************************
++ *
++ *   Copyright (c) 2026 Gerardo Flores. All rights reserved.
++ *
++ * Redistribution and use in source and binary forms, with or without
++ * modification, are permitted provided that the following conditions
++ * are met:
++ *
++ * 1. Redistributions of source code must retain the above copyright
++ *    notice, this list of conditions and the following disclaimer.
++ * 2. Redistributions in binary form must reproduce the above copyright
++ *    notice, this list of conditions and the following disclaimer in
++ *    the documentation and/or other materials provided with the
++ *    distribution.
++ * 3. Neither the name PX4 nor the names of its contributors may be
++ *    used to endorse or promote products derived from this software
++ *    without specific prior written permission.
++ *
++ * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
++ * "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
++ * LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS
++ * FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE
++ * COPYRIGHT OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT,
++ * INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING,
++ * BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS
++ * OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED
++ * AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT
++ * LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN
++ * ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
++ * POSSIBILITY OF SUCH DAMAGE.
++ *
++ ****************************************************************************/
++
++#include "MulticopterQuatPDAtt.hpp"
++
++using namespace matrix;
++
++MulticopterQuatPDAtt::MulticopterQuatPDAtt() :
++	QuatAttitudeModuleBase(MODULE_NAME, quat_att_control_status_s::CONTROLLER_PD)
++{
++}
++
++void MulticopterQuatPDAtt::updateControllerParams()
++{
++	_gains.Kq = _param_kq.get();
++	_gains.Kw = _param_kw.get();
++	_gains.tau_max = _param_tau_max.get();
++}
++
++Vector3f MulticopterQuatPDAtt::computeTorqueNm(const Quatf &q, const Vector3f &omega,
++		const Quatf &q_d, const Vector3f &omega_d, const Vector3f &omega_d_dot,
++		quat_att_control_status_s &status)
++{
++	const auto out = quat_ctrl::pd_control<float>(q, omega, q_d, omega_d, _J, _gains);
++
++	// log the same error coordinates as the other controllers
++	const auto err = quat_ctrl::attitude_error<float>(q, q_d, omega, omega_d, true);
++	err.Qe.copyTo(status.q_e);
++	err.omega_tilde.copyTo(status.omega_tilde);
++	out.tau_unsat.copyTo(status.torque_unsat_nm);
++	status.saturated = out.saturated;
++	return out.tau;
++}
++
++int MulticopterQuatPDAtt::task_spawn(int argc, char *argv[])
++{
++	MulticopterQuatPDAtt *instance = new MulticopterQuatPDAtt();
++
++	if (instance) {
++		_object.store(instance);
++		_task_id = task_id_is_work_queue;
++
++		if (instance->init()) {
++			return PX4_OK;
++		}
++
++	} else {
++		PX4_ERR("alloc failed");
++	}
++
++	delete instance;
++	_object.store(nullptr);
++	_task_id = -1;
++
++	return PX4_ERROR;
++}
++
++int MulticopterQuatPDAtt::custom_command(int argc, char *argv[])
++{
++	return print_usage("unknown command");
++}
++
++int MulticopterQuatPDAtt::print_usage(const char *reason)
++{
++	if (reason) {
++		PX4_WARN("%s\n", reason);
++	}
++
++	PRINT_MODULE_DESCRIPTION(
++		R"DESCR_STR(
++### Description
++Quaternion/geometric PD attitude controller baseline
++(tau = -Kq e_R - Kw e_Omega + Omega x J Omega), replacing the
++mc_att_control + mc_rate_control cascade when MC_ATT_CTRL_SEL is 2.
++)DESCR_STR");
++
++	PRINT_MODULE_USAGE_NAME("mc_quat_pd_att", "controller");
++	PRINT_MODULE_USAGE_COMMAND("start");
++	PRINT_MODULE_USAGE_DEFAULT_COMMANDS();
++
++	return 0;
++}
++
++extern "C" __EXPORT int mc_quat_pd_att_main(int argc, char *argv[])
++{
++	return MulticopterQuatPDAtt::main(argc, argv);
++}
+diff --git a/src/modules/mc_quat_pd_att/MulticopterQuatPDAtt.hpp b/src/modules/mc_quat_pd_att/MulticopterQuatPDAtt.hpp
+new file mode 100644
+index 0000000000..81b47abf7f
+--- /dev/null
++++ b/src/modules/mc_quat_pd_att/MulticopterQuatPDAtt.hpp
+@@ -0,0 +1,73 @@
++/****************************************************************************
++ *
++ *   Copyright (c) 2026 Gerardo Flores. All rights reserved.
++ *
++ * Redistribution and use in source and binary forms, with or without
++ * modification, are permitted provided that the following conditions
++ * are met:
++ *
++ * 1. Redistributions of source code must retain the above copyright
++ *    notice, this list of conditions and the following disclaimer.
++ * 2. Redistributions in binary form must reproduce the above copyright
++ *    notice, this list of conditions and the following disclaimer in
++ *    the documentation and/or other materials provided with the
++ *    distribution.
++ * 3. Neither the name PX4 nor the names of its contributors may be
++ *    used to endorse or promote products derived from this software
++ *    without specific prior written permission.
++ *
++ * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
++ * "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
++ * LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS
++ * FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE
++ * COPYRIGHT OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT,
++ * INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING,
++ * BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS
++ * OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED
++ * AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT
++ * LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN
++ * ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
++ * POSSIBILITY OF SUCH DAMAGE.
++ *
++ ****************************************************************************/
++
++/**
++ * @file MulticopterQuatPDAtt.hpp
++ *
++ * Quaternion/geometric PD attitude controller baseline. Selected with MC_ATT_CTRL_SEL = 2.
++ */
++
++#pragma once
++
++#include <lib/quat_attitude_control/QuatAttitudeModuleBase.hpp>
++#include <lib/quat_attitude_control/QuatPDAttitudeControl.hpp>
++#include <px4_platform_common/module.h>
++
++class MulticopterQuatPDAtt : public ModuleBase<MulticopterQuatPDAtt>, public QuatAttitudeModuleBase
++{
++public:
++	MulticopterQuatPDAtt();
++	~MulticopterQuatPDAtt() override = default;
++
++	static int task_spawn(int argc, char *argv[]);
++	static int custom_command(int argc, char *argv[]);
++	static int print_usage(const char *reason = nullptr);
++
++	bool init() { return QuatAttitudeModuleBase::init(); }
++
++protected:
++	matrix::Vector3f computeTorqueNm(const matrix::Quatf &q, const matrix::Vector3f &omega,
++					 const matrix::Quatf &q_d, const matrix::Vector3f &omega_d, const matrix::Vector3f &omega_d_dot,
++					 quat_att_control_status_s &status) override;
++
++	void updateControllerParams() override;
++
++private:
++	quat_ctrl::PDGains<float> _gains{};
++
++	DEFINE_PARAMETERS(
++		(ParamFloat<px4::params::MC_QPD_KQ>) _param_kq,
++		(ParamFloat<px4::params::MC_QPD_KW>) _param_kw,
++		(ParamFloat<px4::params::MC_QPD_TAU_MAX>) _param_tau_max
++	)
++};
+diff --git a/src/modules/mc_quat_pd_att/mc_quat_pd_att_params.c b/src/modules/mc_quat_pd_att/mc_quat_pd_att_params.c
+new file mode 100644
+index 0000000000..917d0638b8
+--- /dev/null
++++ b/src/modules/mc_quat_pd_att/mc_quat_pd_att_params.c
+@@ -0,0 +1,75 @@
++/****************************************************************************
++ *
++ *   Copyright (c) 2026 Gerardo Flores. All rights reserved.
++ *
++ * Redistribution and use in source and binary forms, with or without
++ * modification, are permitted provided that the following conditions
++ * are met:
++ *
++ * 1. Redistributions of source code must retain the above copyright
++ *    notice, this list of conditions and the following disclaimer.
++ * 2. Redistributions in binary form must reproduce the above copyright
++ *    notice, this list of conditions and the following disclaimer in
++ *    the documentation and/or other materials provided with the
++ *    distribution.
++ * 3. Neither the name PX4 nor the names of its contributors may be
++ *    used to endorse or promote products derived from this software
++ *    without specific prior written permission.
++ *
++ * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
++ * "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
++ * LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS
++ * FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE
++ * COPYRIGHT OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT,
++ * INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING,
++ * BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS
++ * OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED
++ * AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT
++ * LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN
++ * ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
++ * POSSIBILITY OF SUCH DAMAGE.
++ *
++ ****************************************************************************/
++
++/**
++ * @file mc_quat_pd_att_params.c
++ *
++ * Parameters of the quaternion/geometric PD attitude baseline (MC_QPD_*).
++ * Defaults are a first x500 scaling of the paper values; the final tuning
++ * (same effort as the proposed controller, same S2 settling target) is in report.md.
++ */
++
++/**
++ * PD attitude gain Kq
++ *
++ * Torque per unit attitude error e_R = 1/2 vee(Rd^T R - R^T Rd) [N m].
++ *
++ * @min 0.0
++ * @max 100.0
++ * @decimal 4
++ * @group Quaternion Attitude Control
++ */
++PARAM_DEFINE_FLOAT(MC_QPD_KQ, 1.0f);
++
++/**
++ * PD rate gain Kw
++ *
++ * Torque per unit body rate error [N m s/rad].
++ *
++ * @min 0.0
++ * @max 100.0
++ * @decimal 4
++ * @group Quaternion Attitude Control
++ */
++PARAM_DEFINE_FLOAT(MC_QPD_KW, 0.2f);
++
++/**
++ * PD component-wise torque saturation
++ *
++ * @unit Nm
++ * @min 0.0
++ * @max 100.0
++ * @decimal 3
++ * @group Quaternion Attitude Control
++ */
++PARAM_DEFINE_FLOAT(MC_QPD_TAU_MAX, 1.3f);
+diff --git a/src/modules/mc_rate_control/MulticopterRateControl.cpp b/src/modules/mc_rate_control/MulticopterRateControl.cpp
+index a7a8ed4212..c5e6bb3864 100644
+--- a/src/modules/mc_rate_control/MulticopterRateControl.cpp
++++ b/src/modules/mc_rate_control/MulticopterRateControl.cpp
+@@ -33,6 +33,8 @@
+ 
+ #include "MulticopterRateControl.hpp"
+ 
++#include <inttypes.h>
++
+ #include <drivers/drv_hrt.h>
+ #include <circuit_breaker/circuit_breaker.h>
+ #include <mathlib/math/Limits.hpp>
+@@ -185,8 +187,45 @@ MulticopterRateControl::Run()
+ 			}
+ 		}
+ 
++		// External attitude controller selected (MC_ATT_CTRL_SEL != 0): the selected
++		// mc_quat_*_att module publishes torque/thrust and the native cascade stands down.
++		// Watchdog: if no external torque setpoint arrives for 300 ms while attitude control
++		// is enabled, or attitude control is disabled (acro), this module publishes again.
++		bool external_selected = (_param_mc_att_ctrl_sel.get() != 0);
++
++		if (external_selected) {
++			vehicle_torque_setpoint_s ext{};
++
++			if (_external_torque_sub.update(&ext)) {
++				_external_torque_last = ext.timestamp;
++			}
++
++			const bool fresh = (_external_torque_last != 0) && (hrt_elapsed_time(&_external_torque_last) < 300_ms);
++			const bool want_external = _vehicle_control_mode.flag_control_attitude_enabled;
++
++			if (want_external && !fresh && _vehicle_control_mode.flag_armed && !_external_fallback_warned) {
++				PX4_WARN("MC_ATT_CTRL_SEL=%" PRId32 " but no external torque setpoint, native rate control active",
++					 _param_mc_att_ctrl_sel.get());
++				_external_fallback_warned = true;
++			}
++
++			_external_active = want_external && fresh;
++
++			if (_external_active) {
++				_external_fallback_warned = false;
++			}
++
++		} else {
++			_external_active = false;
++			_external_torque_last = 0;
++		}
++
+ 		// run the rate controller
+-		if (_vehicle_control_mode.flag_control_rates_enabled) {
++		if (_vehicle_control_mode.flag_control_rates_enabled && _external_active) {
++			// keep the integrator clean for a possible fallback, publish nothing
++			_rate_control.resetIntegral();
++
++		} else if (_vehicle_control_mode.flag_control_rates_enabled) {
+ 
+ 			// reset integral if disarmed
+ 			if (!_vehicle_control_mode.flag_armed || _vehicle_status.vehicle_type != vehicle_status_s::VEHICLE_TYPE_ROTARY_WING) {
+diff --git a/src/modules/mc_rate_control/MulticopterRateControl.hpp b/src/modules/mc_rate_control/MulticopterRateControl.hpp
+index 76e488305a..1ff77b2852 100644
+--- a/src/modules/mc_rate_control/MulticopterRateControl.hpp
++++ b/src/modules/mc_rate_control/MulticopterRateControl.hpp
+@@ -99,6 +99,8 @@ private:
+ 	uORB::Subscription _vehicle_land_detected_sub{ORB_ID(vehicle_land_detected)};
+ 	uORB::Subscription _vehicle_rates_setpoint_sub{ORB_ID(vehicle_rates_setpoint)};
+ 	uORB::Subscription _vehicle_status_sub{ORB_ID(vehicle_status)};
++	// external quaternion attitude controllers (MC_ATT_CTRL_SEL != 0): watch their torque publications
++	uORB::Subscription _external_torque_sub{ORB_ID(vehicle_torque_setpoint)};
+ 
+ 	uORB::SubscriptionInterval _parameter_update_sub{ORB_ID(parameter_update), 1_s};
+ 
+@@ -114,6 +116,9 @@ private:
+ 	vehicle_status_s	_vehicle_status{};
+ 
+ 	bool _landed{true};
++	hrt_abstime _external_torque_last{0};
++	bool _external_active{false};
++	bool _external_fallback_warned{false};
+ 	bool _maybe_landed{true};
+ 
+ 	hrt_abstime _last_run{0};
+@@ -154,6 +159,7 @@ private:
+ 		(ParamFloat<px4::params::MC_YAWRATE_FF>) _param_mc_yawrate_ff,
+ 		(ParamFloat<px4::params::MC_YAWRATE_K>) _param_mc_yawrate_k,
+ 		(ParamFloat<px4::params::MC_YAW_TQ_CUTOFF>) _param_mc_yaw_tq_cutoff,
++		(ParamInt<px4::params::MC_ATT_CTRL_SEL>) _param_mc_att_ctrl_sel,
+ 
+ 		(ParamFloat<px4::params::MC_ACRO_R_MAX>) _param_mc_acro_r_max,
+ 		(ParamFloat<px4::params::MC_ACRO_P_MAX>) _param_mc_acro_p_max,
+-- 
+2.34.1
+

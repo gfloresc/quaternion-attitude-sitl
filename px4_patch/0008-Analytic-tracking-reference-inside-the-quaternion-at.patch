@@ -1,0 +1,198 @@
+From 1db73bd4edd14aef52266051333c90a8ee05825c Mon Sep 17 00:00:00 2001
+From: Gerardo Flores <gflorescolunga@gmail.com>
+Date: Sat, 14 Nov 2026 14:50:22 -0600
+Subject: [PATCH 8/8] Analytic tracking reference inside the quaternion
+ attitude modules (MC_QA_REF_MODE): paper reference with exact Omega_d,
+ dOmega_d; q_d and ref_time in the status topic
+
+---
+ msg/QuatAttControlStatus.msg                  |  2 +
+ .../QuatAttitudeModuleBase.cpp                | 64 ++++++++++++++++++-
+ .../QuatAttitudeModuleBase.hpp                | 11 +++-
+ .../mc_quat_lipschitz_att_params.c            | 36 +++++++++++
+ 4 files changed, 109 insertions(+), 4 deletions(-)
+
+diff --git a/msg/QuatAttControlStatus.msg b/msg/QuatAttControlStatus.msg
+index 47483f3c72..3bb7b47eb2 100644
+--- a/msg/QuatAttControlStatus.msg
++++ b/msg/QuatAttControlStatus.msg
+@@ -14,6 +14,8 @@ bool active               # true if this module published vehicle_torque_setpoin
+ float32 dt                # controller step [s]
+ 
+ float32[4] q_e            # quaternion error Q_d^-1 * Q (scalar first, q0e >= 0)
++float32[4] q_d              # desired attitude used by the law (scalar first)
++float32 ref_time          # time on the analytic reference (MC_QA_REF_MODE = 1) [s], -1 if the setpoint stream is used
+ float32[3] omega_tilde    # body rate error Omega - R_e^T Omega_d [rad/s]
+ float32[3] omega_d        # desired body rate used as feedforward [rad/s] (desired body frame)
+ float32[3] omega_d_dot    # desired body angular acceleration used as feedforward [rad/s^2]
+diff --git a/src/lib/quat_attitude_control/QuatAttitudeModuleBase.cpp b/src/lib/quat_attitude_control/QuatAttitudeModuleBase.cpp
+index 9d97ae59d7..1a96065d1a 100644
+--- a/src/lib/quat_attitude_control/QuatAttitudeModuleBase.cpp
++++ b/src/lib/quat_attitude_control/QuatAttitudeModuleBase.cpp
+@@ -134,6 +134,37 @@ void QuatAttitudeModuleBase::updateReference(const vehicle_attitude_setpoint_s &
+ 	_have_setpoint = true;
+ }
+ 
++/*
++ * Analytic tracking reference of the paper (Sec. V, tracking case): yaw
++ * psi = A sin(om t) followed by pitch theta = A/2 sin(2 om t), applied on top of
++ * the attitude setpoint at the start instant, with the exact desired body rate
++ * and its exact derivative (desired body frame):
++ *   Q_d = Q_0 * Qz(psi) * Qy(theta)
++ *   Omega_d = (-psi' sin(theta), theta', psi' cos(theta))
++ */
++void QuatAttitudeModuleBase::analyticReference(float t, Quatf &q_d, Vector3f &omega_d, Vector3f &omega_d_dot) const
++{
++	const float A = _common.ref_a.get();
++	const float om = _common.ref_om.get();
++
++	const float pz = A * sinf(om * t);
++	const float py = 0.5f * A * sinf(2.f * om * t);
++	const float pz_d = A * om * cosf(om * t);
++	const float py_d = A * om * cosf(2.f * om * t);
++	const float pz_dd = -A * om * om * sinf(om * t);
++	const float py_dd = -2.f * A * om * om * sinf(2.f * om * t);
++
++	const Quatf qz(cosf(pz / 2.f), 0.f, 0.f, sinf(pz / 2.f));
++	const Quatf qy(cosf(py / 2.f), 0.f, sinf(py / 2.f), 0.f);
++	q_d = _ref_q0 * qz * qy;
++	q_d.normalize();
++
++	omega_d = Vector3f(-pz_d * sinf(py), py_d, pz_d * cosf(py));
++	omega_d_dot = Vector3f(-pz_dd * sinf(py) - pz_d * cosf(py) * py_d,
++			       py_dd,
++			       pz_dd * cosf(py) - pz_d * sinf(py) * py_d);
++}
++
+ void QuatAttitudeModuleBase::publishTorqueThrust(const Vector3f &torque_norm, const Vector3f &thrust_body,
+ 		const hrt_abstime &timestamp_sample)
+ {
+@@ -213,15 +244,42 @@ void QuatAttitudeModuleBase::Run()
+ 		return;
+ 	}
+ 
++	// reference actually used by the law: the setpoint stream, or the analytic reference
++	Quatf q_d = _q_d;
++	Vector3f omega_d = _omega_d;
++	Vector3f omega_d_dot = _omega_d_dot;
++	float ref_time = -1.f;
++
++	if (_common.ref_mode.get() == 1 && _have_setpoint) {
++		if (!_ref_active) {
++			_ref_active = true;
++			_ref_t0 = now;
++			_ref_q0 = _q_d;
++		}
++
++		ref_time = (now - _ref_t0) * 1e-6f;
++		analyticReference(ref_time, q_d, omega_d, omega_d_dot);
++		const int mode = _common.ff_mode.get();
++
++		if (mode < 1) { omega_d.setZero(); }
++
++		if (mode < 2) { omega_d_dot.setZero(); }
++
++	} else {
++		_ref_active = false;
++	}
++
+ 	quat_att_control_status_s st{};
+ 	st.controller = _controller_id;
+ 	st.dt = dt;
+ 	st.ff_mode = (uint8_t)_common.ff_mode.get();
+-	_omega_d.copyTo(st.omega_d);
+-	_omega_d_dot.copyTo(st.omega_d_dot);
++	st.ref_time = ref_time;
++	q_d.copyTo(st.q_d);
++	omega_d.copyTo(st.omega_d);
++	omega_d_dot.copyTo(st.omega_d_dot);
+ 
+ 	if (run) {
+-		Vector3f tau_nm = computeTorqueNm(_q, omega, _q_d, _omega_d, _omega_d_dot, st);
++		Vector3f tau_nm = computeTorqueNm(_q, omega, q_d, omega_d, omega_d_dot, st);
+ 
+ 		// yaw has ~10x less authority than roll/pitch on the x500: component-wise
+ 		// saturation of the yaw torque (SPEC Sec. 3 allows component-wise saturation;
+diff --git a/src/lib/quat_attitude_control/QuatAttitudeModuleBase.hpp b/src/lib/quat_attitude_control/QuatAttitudeModuleBase.hpp
+index b6a862efcd..9ddedea848 100644
+--- a/src/lib/quat_attitude_control/QuatAttitudeModuleBase.hpp
++++ b/src/lib/quat_attitude_control/QuatAttitudeModuleBase.hpp
+@@ -107,6 +107,7 @@ protected:
+ private:
+ 	void parametersUpdated();
+ 	void updateReference(const vehicle_attitude_setpoint_s &sp);
++	void analyticReference(float t, matrix::Quatf &q_d, matrix::Vector3f &omega_d, matrix::Vector3f &omega_d_dot) const;
+ 	void publishTorqueThrust(const matrix::Vector3f &torque_norm, const matrix::Vector3f &thrust_body,
+ 				 const hrt_abstime &timestamp_sample);
+ 
+@@ -144,6 +145,11 @@ private:
+ 	AlphaFilter<matrix::Vector3f> _omega_d_filter;
+ 	AlphaFilter<matrix::Vector3f> _omega_d_dot_filter;
+ 
++	// analytic reference (MC_QA_REF_MODE = 1): start instant and the attitude setpoint at the start
++	bool _ref_active{false};
++	hrt_abstime _ref_t0{0};
++	matrix::Quatf _ref_q0{};
++
+ 	hrt_abstime _last_run{0};
+ 	perf_counter_t _loop_perf;
+ 
+@@ -165,7 +171,10 @@ private:
+ 			(ParamFloat<px4::params::MC_QA_WD_CUT>) wd_cut,
+ 			(ParamFloat<px4::params::MC_QA_WDD_CUT>) wdd_cut,
+ 			(ParamFloat<px4::params::MC_QA_WD_MAX>) wd_max,
+-			(ParamFloat<px4::params::MC_QA_TAU_MAX_Y>) tau_max_y
++			(ParamFloat<px4::params::MC_QA_TAU_MAX_Y>) tau_max_y,
++			(ParamInt<px4::params::MC_QA_REF_MODE>) ref_mode,
++			(ParamFloat<px4::params::MC_QA_REF_A>) ref_a,
++			(ParamFloat<px4::params::MC_QA_REF_OM>) ref_om
+ 		)
+ 	} _common{this};
+ };
+diff --git a/src/modules/mc_quat_lipschitz_att/mc_quat_lipschitz_att_params.c b/src/modules/mc_quat_lipschitz_att/mc_quat_lipschitz_att_params.c
+index 2218fd32d8..645ed372d5 100644
+--- a/src/modules/mc_quat_lipschitz_att/mc_quat_lipschitz_att_params.c
++++ b/src/modules/mc_quat_lipschitz_att/mc_quat_lipschitz_att_params.c
+@@ -242,3 +242,39 @@ PARAM_DEFINE_FLOAT(MC_QA_WD_MAX, 6.0f);
+  * @group Quaternion Attitude Control
+  */
+ PARAM_DEFINE_FLOAT(MC_QA_TAU_MAX_Y, 0.19f);
++
++/**
++ * Reference source of the quaternion attitude controllers
++ *
++ * 0: attitude setpoint stream (Omega_d by filtered differentiation, see MC_QA_FF_MODE).
++ * 1: analytic tracking reference of the paper, yaw A sin(om t) then pitch A/2 sin(2 om t)
++ * on top of the attitude setpoint at the instant the parameter is set, with the exact
++ * Omega_d and dOmega_d/dt. The thrust is still taken from the attitude setpoint.
++ *
++ * @value 0 Setpoint stream
++ * @value 1 Analytic reference
++ * @group Quaternion Attitude Control
++ */
++PARAM_DEFINE_INT32(MC_QA_REF_MODE, 0);
++
++/**
++ * Analytic reference amplitude A
++ *
++ * @unit rad
++ * @min 0.0
++ * @max 3.0
++ * @decimal 4
++ * @group Quaternion Attitude Control
++ */
++PARAM_DEFINE_FLOAT(MC_QA_REF_A, 1.5708f);
++
++/**
++ * Analytic reference angular frequency om
++ *
++ * @unit rad/s
++ * @min 0.0
++ * @max 10.0
++ * @decimal 3
++ * @group Quaternion Attitude Control
++ */
++PARAM_DEFINE_FLOAT(MC_QA_REF_OM, 1.6f);
+-- 
+2.34.1
+

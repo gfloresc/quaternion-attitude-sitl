@@ -21,6 +21,7 @@ PX4-Autopilot/        git submodule: gfloresc/PX4-Autopilot, branch feature/quat
   src/lib/quat_attitude_control/        controller cores (header-only) + common module wrapper
   src/modules/mc_quat_{lipschitz,pd,ftsmc}_att/   the three modules and their parameters
   src/modules/simulation/gz_plugins/body_torque_schedule/   Gazebo plugin: body-frame disturbance torques
+px4_patch/            the same PX4 changes as patches over v1.17.0 (the submodule remote is private)
 controllers/          standalone CMake/gtest check of the cores against the Python reference
 reference/            Python reference implementation (law, baselines, metrics, figure style) + CSVs
 scenarios/            worlds, disturbance schedules, gains, one runner per scenario, run_all.py
@@ -40,8 +41,10 @@ PX4 v1.17 toolchain (`Tools/setup/ubuntu.sh` of PX4), Python 3.10 with
 ## One-command reproduction
 
 ```bash
-git clone --recursive https://github.com/gfloresc/quaternion-attitude-sitl.git
+git clone https://github.com/gfloresc/quaternion-attitude-sitl.git
 cd quaternion-attitude-sitl
+git clone --recursive --branch v1.17.0 https://github.com/PX4/PX4-Autopilot.git PX4-Autopilot
+git -C PX4-Autopilot am ../px4_patch/*.patch     # the controllers of this work on top of PX4 v1.17.0
 make all          # unit test, PX4 SITL build, full scenario matrix, metrics, figures
 ```
 

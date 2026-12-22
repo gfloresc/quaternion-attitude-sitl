@@ -1,0 +1,124 @@
+From be864a279362b84dc38915ff1c289b7a187b6a9b Mon Sep 17 00:00:00 2001
+From: Gerardo Flores <gflorescolunga@gmail.com>
+Date: Mon, 9 Nov 2026 06:03:38 -0600
+Subject: [PATCH 3/8] BodyTorqueSchedule: optional emulated point-mass payload
+ (weight at a body offset) for S4
+
+---
+ .../BodyTorqueSchedule.cpp                    | 35 ++++++++++++++++---
+ .../BodyTorqueSchedule.hpp                    | 12 ++++++-
+ 2 files changed, 41 insertions(+), 6 deletions(-)
+
+diff --git a/src/modules/simulation/gz_plugins/body_torque_schedule/BodyTorqueSchedule.cpp b/src/modules/simulation/gz_plugins/body_torque_schedule/BodyTorqueSchedule.cpp
+index db4da1fcef..ef304d0f89 100644
+--- a/src/modules/simulation/gz_plugins/body_torque_schedule/BodyTorqueSchedule.cpp
++++ b/src/modules/simulation/gz_plugins/body_torque_schedule/BodyTorqueSchedule.cpp
+@@ -92,9 +92,20 @@ void BodyTorqueSchedule::onSchedule(const gz::msgs::Float_V &_msg)
+ 					   gz::math::Vector3d(_msg.data(k + 2), _msg.data(k + 3), _msg.data(k + 4))});
+ 	}
+ 
++	_pending_payload = Payload{};
++	const int k = 4 + 5 * n;
++
++	if (n_data >= k + 6) {
++		_pending_payload.enabled = true;
++		_pending_payload.t_attach = _msg.data(k);
++		_pending_payload.t_detach = _msg.data(k + 1);
++		_pending_payload.mass = _msg.data(k + 2);
++		_pending_payload.offset_frd.Set(_msg.data(k + 3), _msg.data(k + 4), _msg.data(k + 5));
++	}
++
+ 	_pending = true;
+ 	std::cout << "[BodyTorqueSchedule] schedule received: bias " << _pending_bias << ", "
+-		  << _pending_pulses.size() << " pulses" << std::endl;
++		  << _pending_pulses.size() << " pulses" << (_pending_payload.enabled ? ", payload" : "") << std::endl;
+ }
+ 
+ void BodyTorqueSchedule::onStop(const gz::msgs::Empty &)
+@@ -104,6 +115,7 @@ void BodyTorqueSchedule::onStop(const gz::msgs::Empty &)
+ 	_active = false;
+ 	_pulses.clear();
+ 	_bias.Set(0, 0, 0);
++	_payload = Payload{};
+ 	std::cout << "[BodyTorqueSchedule] schedule cleared" << std::endl;
+ }
+ 
+@@ -136,6 +148,7 @@ void BodyTorqueSchedule::PreUpdate(const gz::sim::UpdateInfo &_info, gz::sim::En
+ 		if (_pending) {
+ 			_bias = _pending_bias;
+ 			_pulses = _pending_pulses;
++			_payload = _pending_payload;
+ 			_t_start = t;
+ 			_active = true;
+ 			_pending = false;
+@@ -160,19 +173,31 @@ void BodyTorqueSchedule::PreUpdate(const gz::sim::UpdateInfo &_info, gz::sim::En
+ 
+ 	if (!pose) { return; }
+ 
++	gz::math::Vector3d force_world(0, 0, 0);
++
++	// emulated point-mass payload: weight at a body-frame offset -> world force + body torque
++	if (_payload.enabled && tau_t >= _payload.t_attach && tau_t < _payload.t_detach) {
++		force_world.Set(0, 0, -_payload.mass * 9.81);
++		const gz::math::Vector3d f_flu = pose->Rot().RotateVectorReverse(force_world);
++		const gz::math::Vector3d r_flu(_payload.offset_frd.X(), -_payload.offset_frd.Y(), -_payload.offset_frd.Z());
++		const gz::math::Vector3d tau_flu = r_flu.Cross(f_flu);
++		torque_frd += gz::math::Vector3d(tau_flu.X(), -tau_flu.Y(), -tau_flu.Z());
++	}
++
+ 	const gz::math::Vector3d torque_flu(torque_frd.X(), -torque_frd.Y(), -torque_frd.Z());
+ 	const gz::math::Vector3d torque_world = pose->Rot().RotateVector(torque_flu);
+ 
+-	const bool nonzero = torque_frd.SquaredLength() > 0.0;
++	const bool nonzero = torque_frd.SquaredLength() > 0.0 || force_world.SquaredLength() > 0.0;
+ 
+ 	if (nonzero) {
+-		link.AddWorldWrench(_ecm, gz::math::Vector3d::Zero, torque_world);
++		link.AddWorldWrench(_ecm, force_world, torque_world);
+ 	}
+ 
+-	// publish what was applied (every step: continuous record for the analysis)
++	// publish what was applied (every step: continuous record for the analysis);
++	// torque in the FRD body frame, force in the world frame
+ 	gz::msgs::Wrench msg;
+ 	gz::msgs::Set(msg.mutable_torque(), torque_frd);
+-	gz::msgs::Set(msg.mutable_force(), gz::math::Vector3d::Zero);
++	gz::msgs::Set(msg.mutable_force(), force_world);
+ 	auto *stamp = msg.mutable_header()->mutable_stamp();
+ 	const auto secs = std::chrono::duration_cast<std::chrono::seconds>(_info.simTime);
+ 	stamp->set_sec(static_cast<int32_t>(secs.count()));
+diff --git a/src/modules/simulation/gz_plugins/body_torque_schedule/BodyTorqueSchedule.hpp b/src/modules/simulation/gz_plugins/body_torque_schedule/BodyTorqueSchedule.hpp
+index 3cf4c30ca4..33772195f4 100644
+--- a/src/modules/simulation/gz_plugins/body_torque_schedule/BodyTorqueSchedule.hpp
++++ b/src/modules/simulation/gz_plugins/body_torque_schedule/BodyTorqueSchedule.hpp
+@@ -47,9 +47,13 @@
+  *
+  * Topics (prefix = topic_prefix):
+  *   prefix/schedule  (gz.msgs.Float_V, subscribed)
+- *       [bias_x, bias_y, bias_z, n, (t0, t1, tx, ty, tz) x n]
++ *       [bias_x, bias_y, bias_z, n, (t0, t1, tx, ty, tz) x n,
++ *        optional payload: t_attach, t_detach, mass_kg, ox, oy, oz]
+  *       torques in N m in the PX4 body frame (FRD: x forward, y right, z down),
+  *       times in seconds relative to the first simulation step after reception.
++ *       The optional payload emulates a point mass attached at the body-frame offset
++ *       (ox, oy, oz) [m] between t_attach and t_detach: its weight is applied as a world
++ *       force at that offset (i.e. the force plus the body-frame torque r x F).
+  *   prefix/stop      (gz.msgs.Empty, subscribed): clears the schedule.
+  *   prefix/applied   (gz.msgs.Wrench, published every step while a schedule is
+  *       active): torque actually applied in the FRD body frame, header stamp =
+@@ -118,6 +122,12 @@ private:
+ 	gz::math::Vector3d _pending_bias{0, 0, 0};
+ 	std::vector<TorquePulse> _pending_pulses;
+ 	bool _last_nonzero{false};
++
++	struct Payload {
++		bool enabled{false};
++		double t_attach{0}, t_detach{1e9}, mass{0};
++		gz::math::Vector3d offset_frd{0, 0, 0};
++	} _payload, _pending_payload;
+ };
+ 
+ } // namespace custom
+-- 
+2.34.1
+

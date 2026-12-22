@@ -44,4 +44,4 @@ shots:
 - id: s6
   text: While the load swings, the attitude error stays below 2.2 degrees, about half that of the native cascade.
 - id: end
-  text: The code, the flight logs and the PX4 branch are available online. Thanks for watching.
+  text: The code and the PX4 patches are available online. Thanks for watching.
