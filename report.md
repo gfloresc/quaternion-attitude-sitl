@@ -8,7 +8,7 @@ run `make analysis` to regenerate tables and figures from `logs/`.
 | Item | Value |
 |---|---|
 | Machine | Dell, Ubuntu 22.04, 28 cores, 31 GB RAM |
-| PX4 | `PX4-Autopilot` tag `v1.17.0`, branch `feature/quat-lipschitz-att`, remote `gfloresc` |
+| PX4 | `PX4-Autopilot` tag `v1.17.0`, with the changes of this work, repository `gfloresc/PX4-quaternion-attitude` |
 | Gazebo | Harmonic 8.15.0 (`gz-harmonic`), `apply-link-wrench`, `wind-effects`, `camera-video-recorder` plugins present |
 | Python | 3.10.12, numpy 2.2.6, matplotlib 3.10.9, pyulog, pymavlink, MAVSDK-Python (user install) |
 | Toolchain | gcc 11.4, cmake 3.22, ninja; googletest fetched by CMake (not installed system-wide) |
@@ -99,7 +99,7 @@ unarmed test):
 
 ## 4. PX4 integration
 
-Branch `feature/quat-lipschitz-att` (base `v1.17.0`):
+Repository `gfloresc/PX4-quaternion-attitude` (base `v1.17.0`):
 
 - `src/lib/quat_attitude_control/` — the three cores + `QuatAttitudeModuleBase`
   (subscriptions, reference generator, N m → normalized conversion, thrust pass-through,
