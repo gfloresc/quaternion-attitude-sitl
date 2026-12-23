@@ -1,0 +1,40 @@
+{
+  "scenario": "s2",
+  "controller": "ftsmc",
+  "angle_deg": 150.0,
+  "alt": 50.0,
+  "thrust": 0.728,
+  "overrides": {},
+  "speed": 1.0,
+  "attain_s": 1.0399999999999991,
+  "state_at_step": {
+    "roll_deg": 123.84927368164062,
+    "pitch_deg": 0.2438214123249054,
+    "yaw_deg": 96.38565826416016,
+    "rates_rad_s": [
+      2.412144422531128,
+      0.2008175402879715,
+      0.08275521546602249
+    ],
+    "alt_m": 48.10553741455078,
+    "q_wxyz": [
+      0.3240683674812317,
+      0.5825085043907166,
+      0.653444230556488,
+      0.35871174931526184
+    ]
+  },
+  "t_wall_step": 1797993273.5925684,
+  "t_sim_step_approx": 42.867999999999995,
+  "alt_before_step_m": 49.99713134765625,
+  "alt_min_m": 32.217041015625,
+  "state_after_recover": {
+    "roll_deg": -0.006330366246402264,
+    "pitch_deg": 0.029540233314037323,
+    "alt_m": 32.217041015625,
+    "speed": 13.119853635044574
+  },
+  "alt_after_brake_m": 21.247455596923828,
+  "ulog": "/home/gera/Projects/quaternion-attitude-sitl/logs/s2_rep/ftsmc_150_r6.ulg",
+  "recordings": []
+}

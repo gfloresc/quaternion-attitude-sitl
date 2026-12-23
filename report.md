@@ -204,6 +204,9 @@ time constants (12.5/25 ms), the allocator and the EKF2 delay add ≈80 ms of ef
 (Sec. 3.1), which shows as the slightly higher rate peak; the hover-linearized torque mapping
 over-delivers roll by ≈20 %. The settling time is nevertheless 0.86 s vs 1.00 s.
 
+The three tables below are single flights. Table IV of the paper uses the mean of five flights per case, see the
+addendum *repeated recoveries* at the end; it replaces the PD settling time at 90° and the native peak torque at 150°.
+
 **S2: recovery from 90° roll**
 
 | Metric | Proposed | PX4 native | PD | QFTSMC | QFTSMC (b.l.) |
@@ -761,3 +764,36 @@ recoveries the nonlinear terms lower the peak rate by 19 to 30 % and lengthen th
   stack. `quat_att_control_status` is logged at 50 Hz in the default profile and at full rate in the high-rate profile.
 - The control law and the gains did not change. New S2 runs with this build: settling 0.92 s at 90 deg and 1.04 s at 150 deg
   (tables: 0.86 s and 1.02 s; an earlier repetition at 90 deg gave 0.91 s), i.e. a run-to-run spread of about 0.05 s.
+
+## Addendum (2026-12-22): repeated recoveries
+
+Each S2 case was flown again until every controller had five flights with a clean start, in random order
+(`scenarios/run_s2_rep.py`, `analysis/analyze_s2_rep.py`, values per flight in `analysis/out/s2_rep_metrics.json`).
+A start is clean when the vehicle is within 5° of the commanded roll and its body rate is at most 0.6 rad/s when the
+controller takes over. The rule was set after a first batch of five flights per case, in which some recoveries started
+while the vehicle was still rotating; it is the same for all controllers and does not look at the result. 89 flights,
+29 with an off-condition start, no failures. Mean ± standard deviation of the first five clean flights; the last row of
+each angle includes every flight (number in parentheses).
+
+| Angle | Metric | Proposed | PX4 native | PD | QFTSMC |
+|---|---|---|---|---|---|
+| 90° | t_s (5 %) [s] | 0.86 ± 0.02 | 0.64 ± 0.02 | 0.91 ± 0.01 | 0.94 ± 0.01 |
+| 90° | peak rate [rad/s] | 3.29 ± 0.02 | 4.33 ± 0.01 | 4.80 ± 0.03 | 3.32 ± 0.02 |
+| 90° | peak torque [N m] | 1.30 ± 0.00 | 1.85 ± 0.00 | 1.04 ± 0.08 | 1.15 ± 0.15 |
+| 90° | t_s, all flights [s] | 0.86 ± 0.02 (5) | 0.64 ± 0.02 (5) | 0.91 ± 0.01 (5) | 0.94 ± 0.01 (5) |
+| 120° | t_s (5 %) [s] | 0.92 ± 0.01 | 0.68 ± 0.01 | 0.96 ± 0.00 | 1.03 ± 0.00 |
+| 120° | peak rate [rad/s] | 3.78 ± 0.01 | 4.47 ± 0.01 | 5.37 ± 0.01 | 4.01 ± 0.03 |
+| 120° | peak torque [N m] | 1.30 ± 0.00 | 1.91 ± 0.11 | 0.82 ± 0.00 | 1.22 ± 0.04 |
+| 120° | t_s, all flights [s] | 0.93 ± 0.02 (8) | 0.69 ± 0.02 (8) | 1.00 ± 0.04 (12) | 1.03 ± 0.00 (5) |
+| 150° | t_s (5 %) [s] | 1.01 ± 0.01 | 0.77 ± 0.01 | 1.08 ± 0.00 | 1.12 ± 0.01 |
+| 150° | peak rate [rad/s] | 3.94 ± 0.00 | 4.57 ± 0.01 | 5.75 ± 0.01 | 4.52 ± 0.02 |
+| 150° | peak torque [N m] | 1.30 ± 0.00 | 1.99 ± 0.13 | 0.62 ± 0.00 | 1.29 ± 0.01 |
+| 150° | t_s, all flights [s] | 1.01 ± 0.01 (9) | 0.78 ± 0.02 (8) | 1.12 ± 0.05 (8) | 1.11 ± 0.01 (11) |
+
+- Among the three torque-limited laws the proposed one settles first at every angle, and in the clean flights its slowest
+  recovery is faster than the fastest one of the PD and of the QFTSMC. The margin over the PD is 0.04 s at 90° and 120° and 0.07 s at 150°.
+- It also has the lowest mean peak rate at every angle; at 90° the difference with the QFTSMC is within the run-to-run spread.
+- Two values of the single-flight tables were not reproduced: the PD settling time at 90° (1.02 s; the error stays close to the
+  5 % threshold, so a small offset moves the crossing) and the native peak torque at 150° (2.68 N m, from a flight that
+  started at 142° and 1.8 rad/s).
+- The recovery figure of the paper (`analysis/figures_paper.py`) shows, for each controller, the flight with the median settling time.

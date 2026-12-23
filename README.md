@@ -142,8 +142,8 @@ x500 in Gazebo, control at about 240 Hz. Every number, with its definition, is i
 |---|---|:---:|:---:|:---:|:---:|
 | Hover, 0.6 N·m pulses | longest recovery [s] | **0.18** | 0.33 | 0.40 | 0.24 |
 | | torque variation [N·m] | 24 | 25 | **7** | 380 |
-| Recovery from 90° / 150° | settling time [s] | 0.86 / 1.02 | **0.65 / 0.80** | 1.02 / 1.08 | 0.91 / 1.11 |
-| | peak torque at 90° [N·m] | 1.30 | 1.82 | **0.95** | 0.96 |
+| Recovery from 90° / 150°, mean of 5 flights | settling time [s] | 0.86 / 1.01 | **0.64 / 0.77** | 0.91 / 1.08 | 0.94 / 1.12 |
+| | peak torque at 90° [N·m] | 1.30 | 1.85 | **1.04** | 1.15 |
 | Figure-eight, 6 s | RMS attitude error | 0.053 | 0.109 | 0.050 | **0.033** |
 | Aggressive reference | RMS attitude error | 0.028 | 0.390 | 0.096 | **0.007** |
 | | torque variation [N·m] | **10** | 114 | 11 | 135 |

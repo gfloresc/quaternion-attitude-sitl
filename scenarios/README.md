@@ -9,6 +9,7 @@ exit. One SITL at a time. Parameters come from `gains.yaml` (applied at boot thr
 |---|---|---|
 | `run_s1.py --controller C` | S1 hover + `disturbance.yaml` schedule | `C.ulg`, `C_wrench.csv`, `C_run.json` |
 | `run_s2.py --controller C --angle A` | S2 large-angle recovery (native attains A, C recovers) | `C_A.ulg`, `C_A_run.json` |
+| `run_s2_rep.py` | S2 repeated until every case has five flights with a clean start (Table IV of the paper) | `s2_rep/C_A_rK.ulg`, `s2_rep/runs.log` |
 | `run_s3.py --controller C --period T` | S3 figure-eight 4 m x 2 m, yaw along velocity | `C_TT.ulg`, `C_TT_ref.csv`, `C_TT_run.json` |
 | `run_s4.py --controller C` | S4 payload shift (`payload.yaml`, emulated) | as S1 |
 | `run_s6.py --controller C` | S6 slung load (0.2 kg on a 0.6 m cable, `models_slung/x500`), 2 m out and back | `logs/s6/C.ulg` |

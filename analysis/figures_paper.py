@@ -16,7 +16,7 @@ Fonts: newtxtext + newtxmath (NEWTX=1 is set here; see figstyle.py).
 
 Usage: python3 analysis/figures_paper.py [--out analysis/figures_paper] [--compact]
 """
-import argparse, csv, os, sys
+import argparse, csv, json, os, sys
 from pathlib import Path
 
 import numpy as np
@@ -148,7 +148,9 @@ def ideal_regulation():
 
 
 def fig6(out, compact, tmax=1.5):   # the SITL windows are 1.5 s long
-    data = {c: load(f"s2_{c}_90") for c in ["lipschitz", "native", "pd", "ftsmc"]}
+    # the flight with the median settling time among the five of Table IV
+    rep = json.load(open(OUT / "s2_rep_metrics.json"))["90"]
+    data = {c: load(f"s2_rep_{c}_90_r{rep[c]['median_flight']}") for c in ["lipschitz", "native", "pd", "ftsmc"]}
     tr, qr, wr, taur = ideal_regulation(); m = tr <= tmax; rec = Rec()
     fig, ax = plt.subplots(2, 1, sharex=True) if compact else plt.subplots(2, 2, sharex=True)
     a = ax.flat

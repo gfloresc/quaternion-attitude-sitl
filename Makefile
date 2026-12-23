@@ -24,6 +24,7 @@ reference:
 ## Full scenario matrix (one SITL at a time; skips runs whose ULog exists)
 matrix:
 	python3 -W ignore scenarios/run_all.py
+	python3 -W ignore scenarios/run_s2_rep.py
 
 ## Metrics (JSON + LaTeX tables) and figures (PDF, paper style)
 analysis:
@@ -31,6 +32,7 @@ analysis:
 	python3 analysis/analyze_s1.py --scenario s4
 	-python3 analysis/analyze_s1.py --scenario s1_wind
 	python3 analysis/analyze_s2.py
+	python3 analysis/analyze_s2_rep.py
 	python3 analysis/analyze_s3.py
 	python3 analysis/analyze_s5.py
 	python3 analysis/analyze_s6.py

@@ -1,0 +1,92 @@
+18:58:18 pd_120_r1 ok 84s
+18:59:21 ftsmc_150_r1 ok 62s
+19:00:46 lipschitz_90_r1 ok 85s
+19:02:55 pd_150_r1 ok 129s
+19:04:14 native_150_r1 ok 80s
+19:05:42 pd_90_r1 ok 88s
+19:07:07 native_90_r1 ok 85s
+19:08:23 ftsmc_120_r1 ok 76s
+19:09:47 native_120_r1 ok 84s
+19:11:11 lipschitz_120_r1 ok 84s
+19:12:41 ftsmc_90_r1 ok 89s
+19:14:58 lipschitz_150_r1 ok 137s
+19:16:00 pd_150_r2 ok 62s
+19:17:02 ftsmc_150_r2 ok 62s
+19:18:25 native_120_r2 ok 83s
+19:19:50 lipschitz_120_r2 ok 85s
+19:21:13 lipschitz_150_r2 ok 82s
+19:22:39 native_90_r2 ok 86s
+19:23:58 native_150_r2 ok 80s
+19:25:12 ftsmc_120_r2 ok 73s
+19:26:40 ftsmc_90_r2 ok 88s
+19:28:06 pd_90_r2 ok 86s
+19:29:33 lipschitz_90_r2 ok 87s
+19:30:51 pd_120_r2 ok 78s
+19:32:06 native_120_r3 ok 75s
+19:33:24 pd_120_r3 ok 79s
+19:34:49 lipschitz_150_r3 ok 85s
+19:36:17 pd_90_r3 ok 88s
+19:37:35 lipschitz_120_r3 ok 78s
+19:38:53 ftsmc_150_r3 ok 78s
+19:40:18 native_90_r3 ok 85s
+19:41:20 pd_150_r3 ok 62s
+19:42:44 ftsmc_90_r3 ok 83s
+19:43:59 ftsmc_120_r3 ok 75s
+19:45:27 lipschitz_90_r3 ok 88s
+19:46:29 native_150_r3 ok 62s
+19:47:54 pd_90_r4 ok 85s
+19:49:22 lipschitz_90_r4 ok 88s
+19:50:40 native_120_r4 ok 78s
+19:51:41 ftsmc_150_r4 ok 61s
+19:52:54 native_150_r4 ok 73s
+19:54:11 lipschitz_120_r4 ok 77s
+19:55:30 lipschitz_150_r4 ok 79s
+19:56:46 ftsmc_120_r4 ok 75s
+19:58:14 ftsmc_90_r4 ok 88s
+19:59:38 pd_120_r4 ok 84s
+20:01:02 native_90_r4 ok 85s
+20:02:21 pd_150_r4 ok 79s
+20:03:48 ftsmc_90_r5 ok 87s
+20:05:11 ftsmc_150_r5 ok 82s
+20:06:35 pd_120_r5 ok 84s
+20:08:00 native_90_r5 ok 85s
+20:09:16 ftsmc_120_r5 ok 76s
+20:10:31 native_150_r5 ok 75s
+20:11:56 lipschitz_90_r5 ok 85s
+20:13:20 native_120_r5 ok 84s
+20:14:39 lipschitz_150_r5 ok 79s
+20:15:58 lipschitz_120_r5 ok 78s
+20:17:16 pd_150_r5 ok 78s
+20:18:41 pd_90_r5 ok 85s
+20:18:41 ALL DONE
+20:26:07 clean so far {'lipschitz_90': 5, 'lipschitz_120': 3, 'lipschitz_150': 2, 'native_90': 5, 'native_120': 3, 'native_150': 3, 'pd_90': 5, 'pd_120': 2, 'pd_150': 3, 'ftsmc_90': 5, 'ftsmc_120': 5, 'ftsmc_150': 3} missing 16
+20:27:26 native_120_r6 CLEAN ang0 118.8 rho 0.34 ts 0.672 79s
+20:28:47 native_150_r6 off-start ang0 139.6 rho 1.99 ts 0.816 81s
+20:29:49 lipschitz_150_r6 CLEAN ang0 149.1 rho 0.21 ts 1.004 62s
+20:31:09 pd_120_r6 CLEAN ang0 119.4 rho 0.24 ts 0.960 79s
+20:32:28 pd_150_r6 off-start ang0 137.5 rho 3.18 ts 1.192 79s
+20:33:47 lipschitz_120_r6 CLEAN ang0 119.5 rho 0.22 ts 0.920 79s
+20:35:10 ftsmc_150_r6 off-start ang0 125.9 rho 2.22 ts 1.108 84s
+20:36:13 lipschitz_150_r7 CLEAN ang0 149.8 rho 0.21 ts 1.008 62s
+20:37:34 lipschitz_120_r7 off-start ang0 115.7 rho 1.02 ts 0.952 81s
+20:38:41 native_150_r7 CLEAN ang0 149.7 rho 0.28 ts 0.772 67s
+20:40:02 pd_120_r7 off-start ang0 120.5 rho 1.79 ts 1.060 82s
+20:41:27 native_120_r7 off-start ang0 116.1 rho 1.18 ts 0.720 84s
+20:42:47 ftsmc_150_r7 off-start ang0 128.1 rho 1.92 ts 1.116 80s
+20:43:53 pd_150_r7 CLEAN ang0 149.9 rho 0.25 ts 1.088 66s
+20:44:54 pd_150_r8 CLEAN ang0 149.8 rho 0.25 ts 1.080 61s
+20:46:13 native_120_r8 CLEAN ang0 118.9 rho 0.34 ts 0.684 79s
+20:47:16 native_150_r8 CLEAN ang0 148.8 rho 0.31 ts 0.768 63s
+20:48:40 lipschitz_150_r8 off-start ang0 125.4 rho 2.14 ts 1.012 83s
+20:49:42 ftsmc_150_r8 CLEAN ang0 149.7 rho 0.34 ts 1.120 62s
+20:50:59 lipschitz_120_r8 CLEAN ang0 119.6 rho 0.20 ts 0.924 76s
+20:52:23 pd_120_r8 off-start ang0 119.7 rho 1.64 ts 1.024 84s
+20:53:30 lipschitz_150_r9 CLEAN ang0 149.9 rho 0.19 ts 1.016 68s
+20:54:47 pd_120_r9 CLEAN ang0 119.7 rho 0.26 ts 0.960 77s
+20:56:08 ftsmc_150_r9 off-start ang0 129.5 rho 1.86 ts 1.112 81s
+20:57:32 pd_120_r10 off-start ang0 121.1 rho 1.63 ts 1.032 85s
+20:58:53 ftsmc_150_r10 off-start ang0 132.7 rho 1.87 ts 1.120 80s
+21:00:17 pd_120_r11 off-start ang0 121.1 rho 1.72 ts 1.036 84s
+21:01:19 ftsmc_150_r11 CLEAN ang0 149.7 rho 0.34 ts 1.120 62s
+21:02:37 pd_120_r12 CLEAN ang0 119.4 rho 0.23 ts 0.964 79s
+21:02:37 ALL DONE {'lipschitz_90': 5, 'lipschitz_120': 5, 'lipschitz_150': 5, 'native_90': 5, 'native_120': 5, 'native_150': 5, 'pd_90': 5, 'pd_120': 5, 'pd_150': 5, 'ftsmc_90': 5, 'ftsmc_120': 5, 'ftsmc_150': 5}

@@ -1,0 +1,40 @@
+{
+  "scenario": "s2",
+  "controller": "native",
+  "angle_deg": 90.0,
+  "alt": 50.0,
+  "thrust": 0.728,
+  "overrides": {},
+  "speed": 1.0,
+  "attain_s": 1.0320000000000036,
+  "state_at_step": {
+    "roll_deg": 89.61219024658203,
+    "pitch_deg": 0.13982434570789337,
+    "yaw_deg": 94.59075164794922,
+    "rates_rad_s": [
+      -0.3021639883518219,
+      0.058646854013204575,
+      -0.005279058590531349
+    ],
+    "alt_m": 46.99055480957031,
+    "q_wxyz": [
+      0.4806705117225647,
+      0.47787442803382874,
+      0.5196865797042847,
+      0.5201132297515869
+    ]
+  },
+  "t_wall_step": 1797989979.9270847,
+  "t_sim_step_approx": 42.32,
+  "alt_before_step_m": 50.04133987426758,
+  "alt_min_m": 33.34897994995117,
+  "state_after_recover": {
+    "roll_deg": 0.20410561561584473,
+    "pitch_deg": 0.13258659839630127,
+    "alt_m": 33.34897994995117,
+    "speed": 9.919267016016216
+  },
+  "alt_after_brake_m": 27.45756721496582,
+  "ulog": "/home/gera/Projects/quaternion-attitude-sitl/logs/s2_rep/native_90_r3.ulg",
+  "recordings": []
+}
