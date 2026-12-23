@@ -2,7 +2,7 @@
 
 # Lipschitz Quaternion Attitude Control on PX4
 
-**Fast attitude control without chattering: the control law, the PX4 modules, and every simulation of the paper.**
+**Fast attitude control without chattering: the control law, the PX4 modules, and the PX4 flights of the paper.**
 
 [![Video](https://img.shields.io/badge/Video-YouTube-e62117?logo=youtube&logoColor=white)](https://youtu.be/No3JCPQHRS4)
 [![PX4](https://img.shields.io/badge/PX4-v1.17.0-0b5fa5)](https://github.com/gfloresc/PX4-quaternion-attitude)
@@ -102,7 +102,7 @@ Without QGroundControl, run `param set NAV_DLL_ACT 0` first; otherwise PX4 refus
 ```bash
 make test-law     # the C++ law against the Python reference
 make px4          # PX4 SITL with the four controllers
-make matrix       # every flight of the paper
+make matrix       # every PX4 flight of the paper
 make analysis     # metrics, tables and figures
 ```
 
