@@ -154,6 +154,11 @@ error that the position loop compensates.
 
 ## Repository
 
+This is the only repository you need to clone. It uses a second one,
+[`PX4-quaternion-attitude`](https://github.com/gfloresc/PX4-quaternion-attitude), which is PX4 v1.17.0 with the controller
+built in. The clone command above downloads it into `PX4-Autopilot/`, and the same code runs in simulation and compiles
+for a Pixhawk. It is kept apart because PX4 is a large project with its own license.
+
 | Folder | Contents |
 |---|---|
 | [`PX4-Autopilot/`](https://github.com/gfloresc/PX4-quaternion-attitude) | PX4 v1.17.0 with the controllers (submodule) |
