@@ -33,11 +33,11 @@ stability with explicit gain conditions.
 
 ## The control law
 
-$$
+```math
 \tau = \underbrace{\Omega \times J\Omega - J\hat{\Omega}R_e^{\top}\Omega_d + JR_e^{\top}\dot{\Omega}_d}_{\text{compensation and feedforward}}
-\;\underbrace{-\,k_3 q_e - k_4\tilde{\Omega}}_{\text{restoring and damping}}
-\;\underbrace{-\,k_1\,\mathrm{diag}(|\tilde{\Omega}|)\,q_e - \kappa\,\tilde{\Omega}\sqrt{1-q_{0e}}}_{\text{shape the large-angle transient}}
-$$
+\underbrace{ - k_3 q_e - k_4\tilde{\Omega}}_{\text{restoring and damping}}
+\underbrace{ - k_1 \mathrm{diag}(|\tilde{\Omega}|) q_e - \kappa \tilde{\Omega}\sqrt{1-q_{0e}}}_{\text{shape the large-angle transient}}
+```
 
 The law itself is one short header:
 [`QuatLipschitzAttitudeControl.hpp`](https://github.com/gfloresc/PX4-quaternion-attitude/blob/main/src/lib/quat_attitude_control/QuatLipschitzAttitudeControl.hpp).
@@ -62,11 +62,11 @@ The controller is a parameter, so it can be changed in flight.
 
 ## What it does
 
-| Same pulses, same torque limit: no chattering | Figure-eight with the PX4 position controller |
+| Torque pulses: no chattering | Figure-eight, PX4 position control |
 |:---:|:---:|
-| <img src="docs/media/chattering.gif" width="430" alt="Torque of the proposed law and of the sliding mode"> | <img src="docs/media/figure_eight.gif" width="430" alt="Figure-eight trajectory"> |
+| <img src="docs/media/chattering.gif" width="390" alt="Torque of the proposed law and of the sliding mode"> | <img src="docs/media/figure_eight.gif" width="390" alt="Figure-eight trajectory"> |
 | **200 g suspended load** | **Recovery from 150°, frame by frame** |
-| <img src="docs/media/slung_load.gif" width="430" alt="Suspended load"> | <img src="docs/media/recovery_sequence.png" width="430" alt="Photo sequence of the recovery"> |
+| <img src="docs/media/slung_load.gif" width="390" alt="Suspended load"> | <img src="docs/media/recovery_sequence.png" width="390" alt="Photo sequence of the recovery"> |
 
 ## Quick start
 
