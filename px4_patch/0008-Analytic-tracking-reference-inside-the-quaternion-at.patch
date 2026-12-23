@@ -1,7 +1,7 @@
-From 1db73bd4edd14aef52266051333c90a8ee05825c Mon Sep 17 00:00:00 2001
+From 73085b11c3aeb4516bdb4a37cf53a1b5afbe01cf Mon Sep 17 00:00:00 2001
 From: Gerardo Flores <gflorescolunga@gmail.com>
 Date: Sat, 14 Nov 2026 14:50:22 -0600
-Subject: [PATCH 8/8] Analytic tracking reference inside the quaternion
+Subject: [PATCH 8/9] Analytic tracking reference inside the quaternion
  attitude modules (MC_QA_REF_MODE): paper reference with exact Omega_d,
  dOmega_d; q_d and ref_time in the status topic
 

@@ -1,7 +1,7 @@
-From 63f6fd60739de03a66aff89aa33c5555f6191dd7 Mon Sep 17 00:00:00 2001
+From eb86cea2f9b60f3831f922ff9a4ec927ca5f35bf Mon Sep 17 00:00:00 2001
 From: Gerardo Flores <gflorescolunga@gmail.com>
 Date: Mon, 9 Nov 2026 03:32:54 -0600
-Subject: [PATCH 2/8] Quaternion attitude controllers: setpoint-step rejection,
+Subject: [PATCH 2/9] Quaternion attitude controllers: setpoint-step rejection,
  yaw torque saturation, BodyTorqueSchedule gz plugin, logger fixes
 
 - QuatAttitudeModuleBase: a setpoint change faster than MC_QA_WD_MAX is a step, not a

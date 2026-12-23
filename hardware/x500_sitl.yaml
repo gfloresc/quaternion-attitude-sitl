@@ -1,0 +1,18 @@
+# The Gazebo x500 of the paper. Check of the calculator: it must return the defaults of the
+# firmware (3.354, 5.418, 0.672 N m per unit).
+name: x500 (Gazebo)
+mass: 2.0
+inertia: [0.021667, 0.021667, 0.040]
+max_thrust_per_motor: 8.54858
+thrust_curve: 1.0
+idle: 0.15
+rotors:            # CA_ROTORi_PX, PY, KM of airframe 4001_gz_x500
+  - [ 0.13,  0.22,  0.05]
+  - [-0.13, -0.20,  0.05]
+  - [ 0.13, -0.22, -0.05]
+  - [-0.13,  0.20, -0.05]
+rotors_real:       # physical geometry of the Gazebo model (PX4 describes it differently)
+  - [ 0.174,  0.174,  0.016]
+  - [-0.174, -0.174,  0.016]
+  - [ 0.174, -0.174, -0.016]
+  - [-0.174,  0.174, -0.016]

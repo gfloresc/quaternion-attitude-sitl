@@ -751,3 +751,13 @@ the feedforward of the proposed law), same k3, k4 and limits. Runs:
 The steady tracking error is the same: it is set by the feedforward terms, not by the nonlinear ones. In the
 recoveries the nonlinear terms lower the peak rate by 19 to 30 % and lengthen the settling by 0.06 to 0.13 s.
 
+## Addendum (2026-12-22): preparation for real vehicles
+
+- The controller cores now compile with the ARM toolchain (`std::fmax` is not available in NuttX). New firmware targets
+  `px4_fmu-v6x_quatatt` and `px4_fmu-v6c_quatatt`, both built; flash use 97.7 % and 94.1 %. They have not been flown.
+- Hand-over to the native controller: the deselected module now releases the torque explicitly. Before, `mc_rate_control`
+  waited for its 300 ms watchdog and the last torque was held. `scenarios/run_handover.py` measures a longest torque gap of 8 ms.
+- The ULog format buffer enlarged for SITL keeps its upstream size on flight controllers, where it lives on a 3700-byte
+  stack. `quat_att_control_status` is logged at 50 Hz in the default profile and at full rate in the high-rate profile.
+- The control law and the gains did not change. New S2 runs with this build: settling 0.92 s at 90 deg and 1.04 s at 150 deg
+  (tables: 0.86 s and 1.02 s; an earlier repetition at 90 deg gave 0.91 s), i.e. a run-to-run spread of about 0.05 s.

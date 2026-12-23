@@ -1,7 +1,7 @@
-From b4c9a4a833aea5b9abc74aa566202052ae68061b Mon Sep 17 00:00:00 2001
+From eec834ccdb187e0f5f5a2e830e71cc8f289df30b Mon Sep 17 00:00:00 2001
 From: Gerardo Flores <gflorescolunga@gmail.com>
 Date: Mon, 9 Nov 2026 02:28:02 -0600
-Subject: [PATCH 1/8] Quaternion attitude controllers: Lipschitz (proposed), PD
+Subject: [PATCH 1/9] Quaternion attitude controllers: Lipschitz (proposed), PD
  and QFTSMC modules
 
 Add three attitude-control modules that replace the mc_att_control +

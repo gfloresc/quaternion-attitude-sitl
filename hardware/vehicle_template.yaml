@@ -1,0 +1,16 @@
+# Copy this file, fill it with YOUR vehicle and run
+#   python3 analysis/vehicle_params.py hardware/my_vehicle.yaml -o my_vehicle.params
+# The numbers below are placeholders, not a real vehicle. Do not fly them.
+name: my quadrotor
+mass: 2.0                        # [kg] with battery and payload
+inertia: [0.022, 0.022, 0.040]   # [kg m^2] Jxx, Jyy, Jzz (CAD or bifilar pendulum)
+max_thrust_per_motor: 12.0       # [N] at full throttle, from the motor data sheet or a thrust stand
+thrust_curve: 1.0                # T/Tmax = a s^2 + (1 - a) s, with s the motor signal (1.0 = quadratic)
+thr_mdl_fac: 0.0                 # value of THR_MDL_FAC on the vehicle
+idle: 0.0                        # motor speed at zero command / maximum speed
+rotors:                          # x forward [m], y right [m], torque/thrust ratio [m] (+ for CCW, - for CW),
+  - [ 0.17,  0.17,  0.016]       # in the order and with the values of CA_ROTORi_PX, _PY, _KM
+  - [-0.17, -0.17,  0.016]
+  - [ 0.17, -0.17, -0.016]
+  - [-0.17,  0.17, -0.016]
+# rotors_real:                   # only if CA_ROTORi_* differ from the measured geometry

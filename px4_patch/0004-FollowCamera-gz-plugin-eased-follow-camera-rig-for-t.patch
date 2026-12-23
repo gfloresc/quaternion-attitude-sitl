@@ -1,7 +1,7 @@
-From c3d417ebbd219f5ad9cc31e83094e703bc48a93c Mon Sep 17 00:00:00 2001
+From a27eb76eb92fe18385c97cbeae803fb8c9dd4e00 Mon Sep 17 00:00:00 2001
 From: Gerardo Flores <gflorescolunga@gmail.com>
 Date: Mon, 9 Nov 2026 06:09:31 -0600
-Subject: [PATCH 4/8] FollowCamera gz plugin: eased follow camera rig for the
+Subject: [PATCH 4/9] FollowCamera gz plugin: eased follow camera rig for the
  video recordings
 
 ---

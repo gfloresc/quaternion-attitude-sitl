@@ -1,7 +1,7 @@
-From be864a279362b84dc38915ff1c289b7a187b6a9b Mon Sep 17 00:00:00 2001
+From 9a815fe8d6f13043dc7011d77bac82127bc4fde4 Mon Sep 17 00:00:00 2001
 From: Gerardo Flores <gflorescolunga@gmail.com>
 Date: Mon, 9 Nov 2026 06:03:38 -0600
-Subject: [PATCH 3/8] BodyTorqueSchedule: optional emulated point-mass payload
+Subject: [PATCH 3/9] BodyTorqueSchedule: optional emulated point-mass payload
  (weight at a body offset) for S4
 
 ---

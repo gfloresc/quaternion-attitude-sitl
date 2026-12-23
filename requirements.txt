@@ -1,0 +1,8 @@
+numpy
+matplotlib
+pyyaml
+pyulog
+mavsdk<4
+pillow
+imageio-ffmpeg
+kconfiglib

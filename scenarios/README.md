@@ -17,6 +17,7 @@ exit. One SITL at a time. Parameters come from `gains.yaml` (applied at boot thr
 | `tune_s2.py pd|ftsmc` | baseline tuning grid on S2 at 90° | `logs/s2/*_tune*.ulg`, `tuning_*.json` |
 | `record_setup.py` | orbit shot for the video | `logs/setup/` |
 | `smoke_hover.py` | quick hover test switching controllers in flight | |
+| `run_handover.py [--controller C]` | in-flight hand-over test: PX4 to C and back, twice; checks the torque gap | `logs/handover/C.ulg` |
 
 `--record` switches to the `*_cam` (tripod) or `*_follow` (follow rig) world and records
 the camera with `gz::sim::systems::CameraVideoRecorder` (30 fps, sim time) into

@@ -1,7 +1,7 @@
-From 7829b6e6f94c2b613e901ce0e31d29b40783abe7 Mon Sep 17 00:00:00 2001
+From 1eaf38b52dedf82cac060dbea30e214d83a5efdd Mon Sep 17 00:00:00 2001
 From: Gerardo Flores <gflorescolunga@gmail.com>
 Date: Mon, 9 Nov 2026 06:25:53 -0600
-Subject: [PATCH 6/8] FollowCamera: runtime configuration topics (offset, time
+Subject: [PATCH 6/9] FollowCamera: runtime configuration topics (offset, time
  constant, orbit rate)
 
 ---

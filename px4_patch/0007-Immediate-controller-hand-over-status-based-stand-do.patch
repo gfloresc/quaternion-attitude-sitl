@@ -1,7 +1,7 @@
-From 89004edacab3bfd1aea4b885a8e8dc4979ad6819 Mon Sep 17 00:00:00 2001
+From d2acf4a8dd3ba8a262fc86e9d4e5dadd1bdd10d7 Mon Sep 17 00:00:00 2001
 From: Gerardo Flores <gflorescolunga@gmail.com>
 Date: Mon, 9 Nov 2026 10:28:50 -0600
-Subject: [PATCH 7/8] Immediate controller hand-over (status-based stand-down
+Subject: [PATCH 7/9] Immediate controller hand-over (status-based stand-down
  in mc_rate_control, no param interval in the modules); wind airframe
  4090_gz_x500_wind
 

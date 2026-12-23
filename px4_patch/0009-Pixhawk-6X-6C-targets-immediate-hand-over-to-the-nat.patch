@@ -1,0 +1,336 @@
+From 4d348f97d44e45a64d7e60811650b9f449c23d3e Mon Sep 17 00:00:00 2001
+From: Gerardo Flores <gflorescolunga@gmail.com>
+Date: Tue, 22 Dec 2026 18:42:47 -0600
+Subject: [PATCH 9/9] Pixhawk 6X/6C targets, immediate hand-over to the native
+ controller, NuttX portability, README
+
+---
+ boards/px4/fmu-v6c/quatatt.px4board              | 12 ++++++++++++
+ boards/px4/fmu-v6x/quatatt.px4board              | 16 ++++++++++++++++
+ msg/QuatAttControlStatus.msg                     |  2 +-
+ .../QuatAttitudeModuleBase.cpp                   | 15 +++++++++++++++
+ .../QuatAttitudeModuleBase.hpp                   |  1 +
+ .../QuatFTSMCAttitudeControl.hpp                 |  2 +-
+ .../QuatLipschitzAttitudeControl.hpp             | 13 +++++++------
+ src/modules/logger/logged_topics.cpp             |  2 +-
+ src/modules/logger/messages.h                    |  5 +++++
+ src/modules/mc_quat_lipschitz_att/Kconfig        |  2 +-
+ .../MulticopterQuatLipschitzAtt.cpp              |  2 +-
+ .../MulticopterQuatLipschitzAtt.hpp              |  2 +-
+ .../mc_quat_lipschitz_att_params.c               | 10 +++++-----
+ .../mc_rate_control/MulticopterRateControl.cpp   |  5 +++++
+ .../mc_rate_control/MulticopterRateControl.hpp   |  1 +
+ 15 files changed, 73 insertions(+), 17 deletions(-)
+ create mode 100644 boards/px4/fmu-v6c/quatatt.px4board
+ create mode 100644 boards/px4/fmu-v6x/quatatt.px4board
+
+diff --git a/boards/px4/fmu-v6c/quatatt.px4board b/boards/px4/fmu-v6c/quatatt.px4board
+new file mode 100644
+index 0000000000..2433a10e90
+--- /dev/null
++++ b/boards/px4/fmu-v6c/quatatt.px4board
+@@ -0,0 +1,12 @@
++CONFIG_COMMON_DIFFERENTIAL_PRESSURE=n
++CONFIG_MODE_NAVIGATOR_VTOL_TAKEOFF=n
++CONFIG_MODULES_AIRSPEED_SELECTOR=n
++CONFIG_MODULES_FW_ATT_CONTROL=n
++CONFIG_MODULES_FW_AUTOTUNE_ATTITUDE_CONTROL=n
++CONFIG_MODULES_FW_MODE_MANAGER=n
++CONFIG_MODULES_FW_LATERAL_LONGITUDINAL_CONTROL=n
++CONFIG_MODULES_FW_RATE_CONTROL=n
++CONFIG_MODULES_VTOL_ATT_CONTROL=n
++CONFIG_MODULES_MC_QUAT_LIPSCHITZ_ATT=y
++CONFIG_MODULES_MC_QUAT_PD_ATT=y
++CONFIG_MODULES_MC_QUAT_FTSMC_ATT=y
+diff --git a/boards/px4/fmu-v6x/quatatt.px4board b/boards/px4/fmu-v6x/quatatt.px4board
+new file mode 100644
+index 0000000000..5cafa1be3e
+--- /dev/null
++++ b/boards/px4/fmu-v6x/quatatt.px4board
+@@ -0,0 +1,16 @@
++CONFIG_COMMON_DIFFERENTIAL_PRESSURE=n
++CONFIG_MODE_NAVIGATOR_VTOL_TAKEOFF=n
++CONFIG_MODULES_AIRSPEED_SELECTOR=n
++CONFIG_MODULES_FW_ATT_CONTROL=n
++CONFIG_MODULES_FW_AUTOTUNE_ATTITUDE_CONTROL=n
++CONFIG_MODULES_FW_MODE_MANAGER=n
++CONFIG_MODULES_FW_LATERAL_LONGITUDINAL_CONTROL=n
++CONFIG_MODULES_FW_RATE_CONTROL=n
++CONFIG_MODULES_VTOL_ATT_CONTROL=n
++CONFIG_COMMON_RC=y
++# CONFIG_EKF2_SIDESLIP is not set
++CONFIG_MODULES_SIMULATION_SIMULATOR_SIH=y
++# CONFIG_SENSORS_VEHICLE_AIRSPEED is not set
++CONFIG_MODULES_MC_QUAT_LIPSCHITZ_ATT=y
++CONFIG_MODULES_MC_QUAT_PD_ATT=y
++CONFIG_MODULES_MC_QUAT_FTSMC_ATT=y
+diff --git a/msg/QuatAttControlStatus.msg b/msg/QuatAttControlStatus.msg
+index 3bb7b47eb2..061c8963e9 100644
+--- a/msg/QuatAttControlStatus.msg
++++ b/msg/QuatAttControlStatus.msg
+@@ -24,6 +24,6 @@ float32[3] torque_nm      # control torque after component-wise saturation [N m]
+ float32[3] torque_unsat_nm # control torque before saturation [N m]
+ float32[3] torque_norm    # normalized torque published to vehicle_torque_setpoint
+ bool saturated            # component-wise saturation at tau_max active
+-float32 lyapunov          # V (Eq. 46) with the module's gains (Lipschitz controller only)
++float32 lyapunov          # V with the module's gains (Lipschitz controller only)
+ float32[3] sliding        # sliding variable (QFTSMC only)
+ uint8 ff_mode             # 0 none, 1 Omega_d, 2 Omega_d and dOmega_d
+diff --git a/src/lib/quat_attitude_control/QuatAttitudeModuleBase.cpp b/src/lib/quat_attitude_control/QuatAttitudeModuleBase.cpp
+index 1a96065d1a..39922f3426 100644
+--- a/src/lib/quat_attitude_control/QuatAttitudeModuleBase.cpp
++++ b/src/lib/quat_attitude_control/QuatAttitudeModuleBase.cpp
+@@ -240,10 +240,25 @@ void QuatAttitudeModuleBase::Run()
+ 			 && _vehicle_control_mode.flag_control_rates_enabled;
+ 
+ 	if (!selected) {
++		if (_was_selected) {
++			// release the torque to mc_rate_control right away (it would otherwise wait for its watchdog)
++			quat_att_control_status_s released{};
++			released.controller = _controller_id;
++			released.active = false;
++			released.ref_time = -1.f;
++			released.timestamp_sample = now;
++			released.timestamp = hrt_absolute_time();
++			_status_pub.publish(released);
++			_was_selected = false;
++			_ref_active = false;
++		}
++
+ 		perf_end(_loop_perf);
+ 		return;
+ 	}
+ 
++	_was_selected = true;
++
+ 	// reference actually used by the law: the setpoint stream, or the analytic reference
+ 	Quatf q_d = _q_d;
+ 	Vector3f omega_d = _omega_d;
+diff --git a/src/lib/quat_attitude_control/QuatAttitudeModuleBase.hpp b/src/lib/quat_attitude_control/QuatAttitudeModuleBase.hpp
+index 9ddedea848..7812813e7b 100644
+--- a/src/lib/quat_attitude_control/QuatAttitudeModuleBase.hpp
++++ b/src/lib/quat_attitude_control/QuatAttitudeModuleBase.hpp
+@@ -127,6 +127,7 @@ private:
+ 
+ 	vehicle_control_mode_s _vehicle_control_mode{};
+ 	bool _rotary_wing{true};
++	bool _was_selected{false};
+ 
+ 	// latest attitude estimate
+ 	matrix::Quatf _q{};
+diff --git a/src/lib/quat_attitude_control/QuatFTSMCAttitudeControl.hpp b/src/lib/quat_attitude_control/QuatFTSMCAttitudeControl.hpp
+index e5159469da..621b4b2781 100644
+--- a/src/lib/quat_attitude_control/QuatFTSMCAttitudeControl.hpp
++++ b/src/lib/quat_attitude_control/QuatFTSMCAttitudeControl.hpp
+@@ -83,7 +83,7 @@ inline FTSMCOutput<T> ftsmc_control(const Quat<T> &Q, const Vec3<T> &Omega,
+ 	sgnS.setZero();
+ 
+ 	if (g.phi > T(0)) {
+-		if (Sn > T(0)) { sgnS = S / std::fmax(Sn, g.phi); }
++		if (Sn > T(0)) { sgnS = S / ((Sn > g.phi) ? Sn : g.phi); }
+ 
+ 	} else if (Sn > T(0)) {
+ 		sgnS = S / Sn;
+diff --git a/src/lib/quat_attitude_control/QuatLipschitzAttitudeControl.hpp b/src/lib/quat_attitude_control/QuatLipschitzAttitudeControl.hpp
+index 50fb1a0845..6e170e8c96 100644
+--- a/src/lib/quat_attitude_control/QuatLipschitzAttitudeControl.hpp
++++ b/src/lib/quat_attitude_control/QuatLipschitzAttitudeControl.hpp
+@@ -1,5 +1,5 @@
+ /****************************************************************************
+- * Lipschitz quaternion attitude controller (Flores & Torres, Eqs. (38)/(43)).
++ * Lipschitz quaternion attitude controller (Flores & Torres, regulation and tracking laws).
+  *
+  * Static full-state feedback: no observer, no integrator, no switching, no
+  * memory between samples.  Header-only, templated on the scalar type so the
+@@ -104,7 +104,7 @@ struct LipschitzGains {
+ 	T k3{2.0};    /* restoring            k3 qe */
+ 	T k4{0.35};   /* linear damping       k4 Omega~ */
+ 	T tau_max{1.3}; /* component-wise saturation [N m]; <= 0 disables */
+-	T b{0.05};    /* Lyapunov cross term, only used for V (46) */
++	T b{0.05};    /* Lyapunov cross term, only used for V */
+ };
+ 
+ template<typename T>
+@@ -113,11 +113,11 @@ struct LipschitzOutput {
+ 	Vec3<T> tau_unsat;  /* before saturation */
+ 	bool saturated{false};
+ 	AttitudeError<T> err;
+-	T V{0};             /* Lyapunov function (46) */
++	T V{0};             /* Lyapunov function */
+ };
+ 
+ /*
+- * Tracking law (43).  Regulation (38) is obtained with Qd = (1,0,0,0),
++ * Tracking law.  Regulation is obtained with Qd = (1,0,0,0),
+  * Omega_d = dOmega_d = 0 (then Q_e = Q, Omega~ = Omega and the feedforward
+  * terms vanish identically).
+  */
+@@ -136,7 +136,8 @@ inline LipschitzOutput<T> lipschitz_control(const Quat<T> &Q, const Vec3<T> &Ome
+ 
+ 	const Vec3<T> abs_Ot(std::fabs(Ot(0)), std::fabs(Ot(1)), std::fabs(Ot(2)));
+ 	const Vec3<T> coupling(abs_Ot(0) * qe(0), abs_Ot(1) * qe(1), abs_Ot(2) * qe(2)); /* diag(|Omega~|) qe */
+-	const T root = std::sqrt(std::fmax(T(1) - q0e, T(0)));
++	const T one_minus_q0e = T(1) - q0e;
++	const T root = (one_minus_q0e > T(0)) ? T(std::sqrt(one_minus_q0e)) : T(0);
+ 
+ 	out.tau_unsat = Omega.cross(JO)                          /* gyroscopic */
+ 			- J * (hat(Omega) * e.omega_d_b)          /* - J [Omega]x Re^T Omega_d */
+@@ -157,7 +158,7 @@ inline LipschitzOutput<T> lipschitz_control(const Quat<T> &Q, const Vec3<T> &Ome
+ 		}
+ 	}
+ 
+-	/* V = 2 k3 (1 - q0e) + 1/2 Omega~^T J Omega~ + b qe^T J Omega~   (46) */
++	/* V = 2 k3 (1 - q0e) + 1/2 Omega~^T J Omega~ + b qe^T J Omega~ */
+ 	const Vec3<T> JOt = J * Ot;
+ 	out.V = T(2) * g.k3 * (T(1) - q0e) + T(0.5) * Ot.dot(JOt) + g.b * qe.dot(JOt);
+ 	return out;
+diff --git a/src/modules/logger/logged_topics.cpp b/src/modules/logger/logged_topics.cpp
+index 143c17de6c..d5c998a31d 100644
+--- a/src/modules/logger/logged_topics.cpp
++++ b/src/modules/logger/logged_topics.cpp
+@@ -215,7 +215,7 @@ void LoggedTopics::add_default_topics()
+ 	add_topic("actuator_servos", 100);
+ 	add_topic_multi("vehicle_thrust_setpoint", 20, 2);
+ 	add_topic_multi("vehicle_torque_setpoint", 20, 2);
+-	add_topic("quat_att_control_status");
++	add_topic("quat_att_control_status", 20);
+ 
+ 	// SYS_HITL: default ground truth logging for simulation
+ 	int32_t sys_hitl = 0;
+diff --git a/src/modules/logger/messages.h b/src/modules/logger/messages.h
+index a731175928..dd8e728223 100644
+--- a/src/modules/logger/messages.h
++++ b/src/modules/logger/messages.h
+@@ -116,9 +116,14 @@ struct ulog_message_format_s {
+ 	uint16_t msg_size; ///< size of message - ULOG_MSG_HEADER_LEN
+ 	uint8_t msg_type = static_cast<uint8_t>(ULogMessageType::FORMAT);
+ 
++#if defined(__PX4_POSIX)
+ 	// 1600 truncates estimator_status_flags in v1.17.0 ("Format ... too long") and makes
+ 	// the ULog unreadable by pyulog; enlarged for the SITL validation logs.
+ 	char format[2600];
++#else
++	// upstream value: this struct lives on the (small) logger stack of the flight controllers
++	char format[1600];
++#endif
+ };
+ 
+ /**
+diff --git a/src/modules/mc_quat_lipschitz_att/Kconfig b/src/modules/mc_quat_lipschitz_att/Kconfig
+index 69f7fd846d..a032c27abd 100644
+--- a/src/modules/mc_quat_lipschitz_att/Kconfig
++++ b/src/modules/mc_quat_lipschitz_att/Kconfig
+@@ -2,6 +2,6 @@ menuconfig MODULES_MC_QUAT_LIPSCHITZ_ATT
+ 	bool "mc_quat_lipschitz_att"
+ 	default n
+ 	---help---
+-		Lipschitz quaternion attitude controller (Flores & Torres, Eq. (43)) replacing
++		Lipschitz quaternion attitude controller (Flores & Torres, tracking law) replacing
+ 		the mc_att_control + mc_rate_control cascade when MC_ATT_CTRL_SEL = 1.
+ 		Also hosts the common MC_QA_* parameters of the quaternion attitude controllers.
+diff --git a/src/modules/mc_quat_lipschitz_att/MulticopterQuatLipschitzAtt.cpp b/src/modules/mc_quat_lipschitz_att/MulticopterQuatLipschitzAtt.cpp
+index efb40052f0..86d59dc949 100644
+--- a/src/modules/mc_quat_lipschitz_att/MulticopterQuatLipschitzAtt.cpp
++++ b/src/modules/mc_quat_lipschitz_att/MulticopterQuatLipschitzAtt.cpp
+@@ -102,7 +102,7 @@ int MulticopterQuatLipschitzAtt::print_usage(const char *reason)
+ 	PRINT_MODULE_DESCRIPTION(
+ 		R"DESCR_STR(
+ ### Description
+-Lipschitz quaternion attitude controller (Flores & Torres, Eq. (43)): static
++Lipschitz quaternion attitude controller (Flores & Torres, tracking law): static
+ full-state feedback of the quaternion and rate errors that replaces the
+ mc_att_control + mc_rate_control cascade when MC_ATT_CTRL_SEL is 1.
+ It subscribes to vehicle_attitude, vehicle_angular_velocity and
+diff --git a/src/modules/mc_quat_lipschitz_att/MulticopterQuatLipschitzAtt.hpp b/src/modules/mc_quat_lipschitz_att/MulticopterQuatLipschitzAtt.hpp
+index 72900fbc5f..66d6881114 100644
+--- a/src/modules/mc_quat_lipschitz_att/MulticopterQuatLipschitzAtt.hpp
++++ b/src/modules/mc_quat_lipschitz_att/MulticopterQuatLipschitzAtt.hpp
+@@ -34,7 +34,7 @@
+ /**
+  * @file MulticopterQuatLipschitzAtt.hpp
+  *
+- * Lipschitz quaternion attitude controller module (proposed law, Eq. (43)).
++ * Lipschitz quaternion attitude controller module (proposed law).
+  * Selected with MC_ATT_CTRL_SEL = 1.
+  */
+ 
+diff --git a/src/modules/mc_quat_lipschitz_att/mc_quat_lipschitz_att_params.c b/src/modules/mc_quat_lipschitz_att/mc_quat_lipschitz_att_params.c
+index 645ed372d5..a5aeda82ee 100644
+--- a/src/modules/mc_quat_lipschitz_att/mc_quat_lipschitz_att_params.c
++++ b/src/modules/mc_quat_lipschitz_att/mc_quat_lipschitz_att_params.c
+@@ -43,7 +43,7 @@
+ /**
+  * Nonlinear coupling gain k1
+  *
+- * Term -k1 diag(|Omega~|) q_e of Eq. (43). Must satisfy the gain conditions (54)-(55).
++ * Term -k1 diag(|Omega~|) q_e of the control law. Must satisfy the gain conditions beta_q, beta_omega > 0.
+  *
+  * @min 0.0
+  * @max 10.0
+@@ -55,7 +55,7 @@ PARAM_DEFINE_FLOAT(MC_QL_K1, 0.05f);
+ /**
+  * Restoring gain k3
+  *
+- * Term -k3 q_e of Eq. (43) [N m per unit quaternion vector]. Must satisfy (54) and the barrier (59).
++ * Term -k3 q_e of the control law [N m per unit quaternion vector]. Must satisfy beta_q > 0 and the barrier condition.
+  *
+  * @min 0.0
+  * @max 100.0
+@@ -67,7 +67,7 @@ PARAM_DEFINE_FLOAT(MC_QL_K3, 2.0f);
+ /**
+  * Linear damping gain k4
+  *
+- * Term -k4 Omega~ of Eq. (43) [N m s/rad]. Must satisfy (55).
++ * Term -k4 Omega~ of the control law [N m s/rad]. Must satisfy beta_omega > 0.
+  *
+  * @min 0.0
+  * @max 100.0
+@@ -79,7 +79,7 @@ PARAM_DEFINE_FLOAT(MC_QL_K4, 0.35f);
+ /**
+  * Vanishing damping gain kappa
+  *
+- * Term -kappa Omega~ sqrt(1 - q0e) of Eq. (43) [N m s/rad].
++ * Term -kappa Omega~ sqrt(1 - q0e) of the control law [N m s/rad].
+  *
+  * @min 0.0
+  * @max 100.0
+@@ -91,7 +91,7 @@ PARAM_DEFINE_FLOAT(MC_QL_KAPPA, 0.3f);
+ /**
+  * Lyapunov cross-term constant b
+  *
+- * Only used to log V (Eq. 46); it does not enter the control law.
++ * Only used to log V; it does not enter the control law.
+  *
+  * @min 0.0
+  * @max 10.0
+diff --git a/src/modules/mc_rate_control/MulticopterRateControl.cpp b/src/modules/mc_rate_control/MulticopterRateControl.cpp
+index e5db319dce..4540c7c64a 100644
+--- a/src/modules/mc_rate_control/MulticopterRateControl.cpp
++++ b/src/modules/mc_rate_control/MulticopterRateControl.cpp
+@@ -197,6 +197,11 @@ MulticopterRateControl::Run()
+ 		while (_external_status_sub.update(&ext)) {
+ 			if (ext.active) {
+ 				_external_torque_last = ext.timestamp;
++				_external_controller = ext.controller;
++
++			} else if (ext.controller == _external_controller) {
++				// explicit release: take over now, do not hold the last torque until the watchdog expires
++				_external_torque_last = 0;
+ 			}
+ 		}
+ 
+diff --git a/src/modules/mc_rate_control/MulticopterRateControl.hpp b/src/modules/mc_rate_control/MulticopterRateControl.hpp
+index a53b1d14e2..343a6c597f 100644
+--- a/src/modules/mc_rate_control/MulticopterRateControl.hpp
++++ b/src/modules/mc_rate_control/MulticopterRateControl.hpp
+@@ -118,6 +118,7 @@ private:
+ 
+ 	bool _landed{true};
+ 	hrt_abstime _external_torque_last{0};
++	uint8_t _external_controller{0};
+ 	bool _external_active{false};
+ 	bool _external_fallback_warned{false};
+ 	bool _maybe_landed{true};
+-- 
+2.34.1
+

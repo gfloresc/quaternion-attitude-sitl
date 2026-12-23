@@ -1,7 +1,7 @@
-From 751ba7a2637338cf73a8235c88a8c19ba51e7ce0 Mon Sep 17 00:00:00 2001
+From ea0e02c1ebcd82774ff6749c1340e51dee447613 Mon Sep 17 00:00:00 2001
 From: Gerardo Flores <gflorescolunga@gmail.com>
 Date: Mon, 9 Nov 2026 06:13:45 -0600
-Subject: [PATCH 5/8] QFTSMC and PD parameter defaults = x500 tuning (S2 at 90
+Subject: [PATCH 5/9] QFTSMC and PD parameter defaults = x500 tuning (S2 at 90
  deg)
 
 ---
