@@ -700,7 +700,7 @@ bound `k3 > 0.02–0.2` depending on ρ, far below k3 = 2.
 - [x] Identical outer loop, schedule and seeds for the four controllers (`scenarios/gains.yaml::common`, `scenarios/run_s3.py::OUTER_GAINS`, `disturbance.yaml`, deterministic lockstep; the wind run is the declared non-deterministic exception).
 - [x] Figures in the paper style (`analysis/figures/*.pdf`, `analysis/figstyle.py`); tables with the Sec. 9 metrics (`analysis/out/*_table*.tex`, JSON `*_metrics.json`).
 - [x] Video per `video/STYLE.md` (`video/out/paper_video.mp4`, `.srt`, `contact_sheet.png`); narration numbers templated from the metrics JSON (`video/make_narration.py`).
-- [ ] Repo builds from a clean clone with the README instructions — verified locally for `make test-law`, `make px4`, the runners and `make analysis`; the clean-clone test needs the GitHub push (`scripts/publish.sh`, not allowed from this session).
+- [x] Repo builds from a clean clone with the README instructions (recursive clone, `make test-law` and `make px4` checked on 2026-12-22).
 
 ## 10. Open questions
 
